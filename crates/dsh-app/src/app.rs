@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dsh_core::{
@@ -14,35 +15,45 @@ use eframe::egui::{
     Stroke, StrokeKind, TextFormat, TextStyle, ViewportCommand, pos2, text::LayoutJob, vec2,
 };
 
-// Палитра, откалиброванная под оригинальный Electron/Web DSH
-const BG: Color32 = Color32::from_rgb(23, 23, 25);
-const SIDEBAR: Color32 = Color32::from_rgb(18, 18, 20);
-const BORDER: Color32 = Color32::from_rgb(35, 35, 39);
+// Палитра, откалиброванная по видео оригинального Electron/Web DSH
+const BG: Color32 = Color32::from_rgb(24, 24, 26);
+const SIDEBAR: Color32 = Color32::from_rgb(21, 21, 23);
+const BORDER: Color32 = Color32::from_rgb(38, 39, 43);
 const COMPOSER: Color32 = Color32::from_rgb(40, 41, 45);
-const COMPOSER_BORDER: Color32 = Color32::from_rgb(52, 54, 60);
-const NEW_SESSION_BG: Color32 = Color32::from_rgb(66, 69, 75);
-const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(78, 82, 90);
-const ROW_ACTIVE: Color32 = Color32::from_rgb(43, 45, 52);
-const ROW_HOVER: Color32 = Color32::from_rgb(30, 31, 36);
-const CARD_USER: Color32 = Color32::from_rgb(36, 38, 43);
-const CARD_ENV: Color32 = Color32::from_rgb(30, 31, 35);
+const COMPOSER_BORDER: Color32 = Color32::from_rgb(54, 56, 62);
+const NEW_SESSION_BG: Color32 = Color32::from_rgb(63, 66, 72);
+const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(76, 80, 88);
+const ROW_ACTIVE: Color32 = Color32::from_rgb(44, 46, 53);
+const ROW_HOVER: Color32 = Color32::from_rgb(31, 32, 37);
+const CARD_USER: Color32 = Color32::from_rgb(40, 42, 47);
+const CARD_ENV: Color32 = Color32::from_rgb(31, 32, 36);
 const CODE_BG: Color32 = Color32::from_rgb(46, 48, 55);
 const ACCENT: Color32 = Color32::from_rgb(96, 148, 236);
 const FOLDER_ACTIVE: Color32 = Color32::from_rgb(92, 144, 224);
 const MUTED: Color32 = Color32::from_rgb(148, 152, 162);
-const TEXT_DIM: Color32 = Color32::from_rgb(204, 208, 216);
+const TEXT_DIM: Color32 = Color32::from_rgb(206, 210, 218);
 const TEXT: Color32 = Color32::from_rgb(236, 238, 242);
 
-// Геометрия и типографика
-const SIDEBAR_WIDTH: f32 = 280.0;
+// Геометрия и типографика: ширина колонки чата и композера совпадает 1:1
+const SIDEBAR_WIDTH: f32 = 276.0;
 const TOP_BAR_HEIGHT: f32 = 38.0;
-const COMPOSER_WIDTH: f32 = 720.0;
-const MESSAGE_COL_WIDTH: f32 = 620.0;
+const COMPOSER_WIDTH: f32 = 700.0;
+const MESSAGE_COL_WIDTH: f32 = 700.0;
 const BODY_SIZE: f32 = 14.5;
 const BODY_LINE_HEIGHT: f32 = 22.0;
 
 fn semibold_family() -> FontFamily {
     FontFamily::Name("semibold".into())
+}
+
+fn italic_family() -> FontFamily {
+    FontFamily::Name("italic".into())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ChatTab {
+    Chat,
+    Trajectory,
 }
 
 #[derive(Clone, Copy)]
@@ -59,6 +70,7 @@ enum Icon {
     FolderFilled,
     FolderPlus,
     ChevronDown,
+    ChevronRight,
     Sliders,
     Doc,
     Settings,
@@ -66,6 +78,7 @@ enum Icon {
     CollapseLeft,
     HeroBubble,
     ArrowUp,
+    Stop,
     Close,
     Maximize,
     Minimize,
@@ -81,8 +94,8 @@ enum Icon {
 fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let c = rect.center();
     let s = rect.width().min(rect.height()) * 0.5;
-    let stroke = Stroke::new(1.5, color);
-    let thin = Stroke::new(1.35, color);
+    let stroke = Stroke::new(1.45, color);
+    let thin = Stroke::new(1.25, color);
 
     match icon {
         Icon::Grid => {
@@ -124,7 +137,7 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([c, pos2(c.x + s * 0.34, c.y + s * 0.18)], stroke);
         }
         Icon::MoreGrid => {
-            let r = 1.65;
+            let r = 1.6;
             let d = s * 0.44;
             for dx in [-d, d] {
                 for dy in [-d, d] {
@@ -177,14 +190,14 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                 pos2(right, bottom),
                 pos2(left, bottom),
             ];
-            painter.add(egui::Shape::closed_line(pts, stroke));
+            painter.add(egui::Shape::closed_line(pts, thin));
         }
         Icon::FolderFilled => {
-            let left = c.x - s * 0.84;
-            let top = c.y - s * 0.66;
-            let tab = Rect::from_min_size(pos2(left, top), vec2(s * 0.72, s * 0.38));
-            let body = Rect::from_min_size(pos2(left, top + s * 0.24), vec2(s * 1.68, s * 1.08));
-            painter.rect_filled(tab, 1.3, color);
+            let left = c.x - s * 0.82;
+            let top = c.y - s * 0.62;
+            let tab = Rect::from_min_size(pos2(left, top), vec2(s * 0.68, s * 0.34));
+            let body = Rect::from_min_size(pos2(left, top + s * 0.22), vec2(s * 1.64, s * 1.04));
+            painter.rect_filled(tab, 1.2, color);
             painter.rect_filled(body, 1.6, color);
         }
         Icon::FolderPlus => {
@@ -195,40 +208,37 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([pos2(c.x, c.y - p), pos2(c.x, c.y + p)], stroke);
         }
         Icon::ChevronDown => {
-            let w = s * 0.46;
-            let h = s * 0.26;
+            let w = s * 0.44;
+            let h = s * 0.24;
             painter.line_segment([pos2(c.x - w, c.y - h), pos2(c.x, c.y + h)], thin);
             painter.line_segment([pos2(c.x, c.y + h), pos2(c.x + w, c.y - h)], thin);
+        }
+        Icon::ChevronRight => {
+            let w = s * 0.24;
+            let h = s * 0.44;
+            painter.line_segment([pos2(c.x - w, c.y - h), pos2(c.x + w, c.y)], thin);
+            painter.line_segment([pos2(c.x + w, c.y), pos2(c.x - w, c.y + h)], thin);
         }
         Icon::Sliders => {
             for (i, knob_x) in [-0.26_f32, 0.3].iter().enumerate() {
                 let y = c.y + if i == 0 { -s * 0.32 } else { s * 0.32 };
                 painter.line_segment([pos2(c.x - s * 0.75, y), pos2(c.x + s * 0.75, y)], thin);
-                painter.circle_filled(pos2(c.x + s * knob_x, y), 2.2, color);
+                painter.circle_filled(pos2(c.x + s * knob_x, y), 2.1, color);
             }
         }
         Icon::Doc => {
-            let r = Rect::from_center_size(c, vec2(s * 1.28, s * 1.58));
-            painter.rect_stroke(r, 2.0, stroke, StrokeKind::Inside);
-            painter.rect_filled(
-                Rect::from_min_size(r.min, vec2(r.width(), r.height() * 0.22)),
-                1.2,
-                color,
-            );
-            painter.line_segment(
-                [
-                    pos2(r.left() + 2.8, c.y + s * 0.04),
-                    pos2(r.right() - 2.8, c.y + s * 0.04),
-                ],
-                thin,
-            );
-            painter.line_segment(
-                [
-                    pos2(r.left() + 2.8, c.y + s * 0.36),
-                    pos2(r.right() - 4.2, c.y + s * 0.36),
-                ],
-                thin,
-            );
+            // Тонкий аккуратный лист документа без массивной шапки
+            let r = Rect::from_center_size(c, vec2(s * 1.24, s * 1.54));
+            painter.rect_stroke(r, 2.0, thin, StrokeKind::Inside);
+            for (dy, right_inset) in [(-0.3, 2.8), (0.04, 2.8), (0.38, 4.5)] {
+                painter.line_segment(
+                    [
+                        pos2(r.left() + 2.8, c.y + s * dy),
+                        pos2(r.right() - right_inset, c.y + s * dy),
+                    ],
+                    thin,
+                );
+            }
         }
         Icon::Settings => {
             painter.circle_stroke(c, s * 0.36, stroke);
@@ -261,9 +271,9 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::HeroBubble => {
             let r = s * 0.72;
             let rect = Rect::from_center_size(pos2(c.x + r * 0.1, c.y), vec2(r * 2.0, r * 1.4));
-            let st = Stroke::new(2.1, color);
+            let st = Stroke::new(2.0, color);
             painter.rect_stroke(rect, r * 0.68, st, StrokeKind::Inside);
-            painter.circle_filled(pos2(rect.center().x + r * 0.42, c.y - r * 0.08), 2.1, color);
+            painter.circle_filled(pos2(rect.center().x + r * 0.42, c.y - r * 0.08), 2.0, color);
             painter.line_segment(
                 [pos2(rect.left() - r * 0.34, c.y - r * 0.3), pos2(rect.left(), c.y)],
                 st,
@@ -280,6 +290,10 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([pos2(c.x, c.y + h), pos2(c.x, c.y - h)], st);
             painter.line_segment([pos2(c.x - w, c.y - h + w), pos2(c.x, c.y - h)], st);
             painter.line_segment([pos2(c.x + w, c.y - h + w), pos2(c.x, c.y - h)], st);
+        }
+        Icon::Stop => {
+            let r = Rect::from_center_size(c, vec2(s * 0.88, s * 0.88));
+            painter.rect_filled(r, 2.0, color);
         }
         Icon::Close => {
             let r = s * 0.52;
@@ -303,7 +317,7 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                 pos2(c.x - s * 0.52, c.y + s * 0.35),
                 pos2(c.x - s * 0.66, c.y - s * 0.48),
             ];
-            painter.add(egui::Shape::closed_line(pts, stroke));
+            painter.add(egui::Shape::closed_line(pts, thin));
         }
         Icon::MenuLines => {
             for dy in [-0.42, 0.0, 0.42] {
@@ -318,42 +332,64 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
         }
         Icon::MoreDots => {
             for dx in [-0.55, 0.0, 0.55] {
-                painter.circle_filled(pos2(c.x + s * dx, c.y), 1.45, color);
+                painter.circle_filled(pos2(c.x + s * dx, c.y), 1.4, color);
             }
         }
         Icon::Copy => {
-            let back = Rect::from_center_size(pos2(c.x - s * 0.16, c.y - s * 0.16), vec2(s * 0.9, s * 1.05));
-            let front = Rect::from_center_size(pos2(c.x + s * 0.18, c.y + s * 0.18), vec2(s * 0.9, s * 1.05));
-            painter.rect_stroke(back, 1.5, thin, StrokeKind::Inside);
-            painter.rect_filled(front, 1.5, BG);
-            painter.rect_stroke(front, 1.5, thin, StrokeKind::Inside);
+            let back = Rect::from_center_size(pos2(c.x - s * 0.16, c.y - s * 0.18), vec2(s * 0.84, s * 0.98));
+            let front = Rect::from_center_size(pos2(c.x + s * 0.18, c.y + s * 0.18), vec2(s * 0.84, s * 0.98));
+            painter.line_segment([back.left_top(), back.right_top()], thin);
+            painter.line_segment([back.left_top(), back.left_bottom()], thin);
+            painter.rect_stroke(front, 1.8, thin, StrokeKind::Inside);
         }
         Icon::ThumbUp => {
-            let base = Rect::from_min_size(pos2(c.x - s * 0.68, c.y - s * 0.12), vec2(s * 0.34, s * 0.78));
-            let hand = Rect::from_min_size(pos2(c.x - s * 0.28, c.y - s * 0.18), vec2(s * 0.95, s * 0.84));
-            painter.rect_stroke(base, 1.0, thin, StrokeKind::Inside);
-            painter.rect_stroke(hand, 2.0, thin, StrokeKind::Inside);
+            let pts = vec![
+                pos2(c.x - s * 0.72, c.y - s * 0.06),
+                pos2(c.x - s * 0.34, c.y - s * 0.06),
+                pos2(c.x - s * 0.04, c.y - s * 0.74),
+                pos2(c.x + s * 0.18, c.y - s * 0.74),
+                pos2(c.x + s * 0.12, c.y - s * 0.16),
+                pos2(c.x + s * 0.66, c.y - s * 0.16),
+                pos2(c.x + s * 0.74, c.y + s * 0.06),
+                pos2(c.x + s * 0.56, c.y + s * 0.68),
+                pos2(c.x - s * 0.72, c.y + s * 0.68),
+            ];
+            painter.add(egui::Shape::closed_line(pts, thin));
             painter.line_segment(
-                [pos2(c.x - s * 0.12, c.y - s * 0.18), pos2(c.x + s * 0.08, c.y - s * 0.72)],
+                [pos2(c.x - s * 0.34, c.y - s * 0.06), pos2(c.x - s * 0.34, c.y + s * 0.68)],
                 thin,
             );
         }
         Icon::ThumbDown => {
-            let base = Rect::from_min_size(pos2(c.x - s * 0.68, c.y - s * 0.66), vec2(s * 0.34, s * 0.78));
-            let hand = Rect::from_min_size(pos2(c.x - s * 0.28, c.y - s * 0.66), vec2(s * 0.95, s * 0.84));
-            painter.rect_stroke(base, 1.0, thin, StrokeKind::Inside);
-            painter.rect_stroke(hand, 2.0, thin, StrokeKind::Inside);
+            let pts = vec![
+                pos2(c.x - s * 0.72, c.y + s * 0.06),
+                pos2(c.x - s * 0.34, c.y + s * 0.06),
+                pos2(c.x - s * 0.04, c.y + s * 0.74),
+                pos2(c.x + s * 0.18, c.y + s * 0.74),
+                pos2(c.x + s * 0.12, c.y + s * 0.16),
+                pos2(c.x + s * 0.66, c.y + s * 0.16),
+                pos2(c.x + s * 0.74, c.y - s * 0.06),
+                pos2(c.x + s * 0.56, c.y - s * 0.68),
+                pos2(c.x - s * 0.72, c.y - s * 0.68),
+            ];
+            painter.add(egui::Shape::closed_line(pts, thin));
             painter.line_segment(
-                [pos2(c.x - s * 0.12, c.y + s * 0.18), pos2(c.x + s * 0.08, c.y + s * 0.72)],
+                [pos2(c.x - s * 0.34, c.y + s * 0.06), pos2(c.x - s * 0.34, c.y - s * 0.68)],
                 thin,
             );
         }
         Icon::Branch => {
-            painter.circle_stroke(pos2(c.x - s * 0.42, c.y - s * 0.42), s * 0.24, thin);
-            painter.circle_stroke(pos2(c.x - s * 0.42, c.y + s * 0.48), s * 0.24, thin);
-            painter.circle_stroke(pos2(c.x + s * 0.45, c.y - s * 0.18), s * 0.24, thin);
-            painter.line_segment([pos2(c.x - s * 0.42, c.y - s * 0.18), pos2(c.x - s * 0.42, c.y + s * 0.24)], thin);
-            painter.line_segment([pos2(c.x - s * 0.2, c.y - s * 0.28), pos2(c.x + s * 0.22, c.y - s * 0.22)], thin);
+            painter.circle_stroke(pos2(c.x - s * 0.42, c.y - s * 0.42), s * 0.22, thin);
+            painter.circle_stroke(pos2(c.x - s * 0.42, c.y + s * 0.46), s * 0.22, thin);
+            painter.circle_stroke(pos2(c.x + s * 0.44, c.y - s * 0.18), s * 0.22, thin);
+            painter.line_segment(
+                [pos2(c.x - s * 0.42, c.y - s * 0.2), pos2(c.x - s * 0.42, c.y + s * 0.24)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x - s * 0.2, c.y - s * 0.32), pos2(c.x + s * 0.22, c.y - s * 0.22)],
+                thin,
+            );
         }
     }
 }
@@ -363,7 +399,7 @@ fn draw_icon(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) {
     paint_icon(ui.painter(), rect, icon, color);
 }
 
-fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) {
+fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) -> egui::Response {
     let font = FontId::proportional(13.0);
     let text_size = ui
         .painter()
@@ -372,12 +408,16 @@ fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) {
     let badge_w = if show_badge { 17.0 + 6.0 } else { 0.0 };
     let chevron_w = 11.0;
     let gap = 6.0;
-    let total_w = badge_w + text_size.x + gap + chevron_w;
-    let (rect, resp) = ui.allocate_exact_size(vec2(total_w, 22.0), Sense::click());
+    let pad_x = 6.0;
+    let total_w = badge_w + text_size.x + gap + chevron_w + pad_x * 2.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(total_w, 26.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 6.0, Color32::from_rgb(52, 54, 61));
+    }
     let text_color = if resp.hovered() { TEXT } else { TEXT_DIM };
-    let mut x = rect.left();
+    let mut x = rect.left() + pad_x;
     if show_badge {
-        let badge_rect = Rect::from_center_size(pos2(x + 8.5, rect.center().y), vec2(17.0, 14.0));
+        let badge_rect = Rect::from_center_size(pos2(x + 8.5, rect.center().y), vec2(16.0, 14.0));
         ui.painter()
             .rect_filled(badge_rect, 4.0, Color32::from_rgb(68, 118, 224));
         let d_galley = ui.painter().layout_no_wrap(
@@ -409,24 +449,33 @@ fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) {
         Icon::ChevronDown,
         if resp.hovered() { TEXT } else { MUTED },
     );
+    resp
 }
 
-fn draw_doc_chip(ui: &mut egui::Ui, label: &str) {
+fn draw_doc_chip(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Response {
     let font = FontId::proportional(13.0);
     let text_size = ui
         .painter()
         .layout_no_wrap(label.to_string(), font.clone(), TEXT_DIM)
         .size();
-    let icon_size = 14.0;
+    let icon_size = 13.5;
     let gap = 5.0;
-    let (rect, resp) =
-        ui.allocate_exact_size(vec2(icon_size + gap + text_size.x, 20.0), Sense::click());
-    let color = if resp.hovered() { TEXT } else { TEXT_DIM };
+    let pad_x = if active { 6.0 } else { 2.0 };
+    let (rect, resp) = ui.allocate_exact_size(
+        vec2(icon_size + gap + text_size.x + pad_x * 2.0, 22.0),
+        Sense::click(),
+    );
+    if active {
+        ui.painter().rect_filled(rect, 6.0, ROW_ACTIVE);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
+    }
+    let color = if active || resp.hovered() { TEXT } else { TEXT_DIM };
     let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
     paint_icon(
         ui.painter(),
         Rect::from_center_size(
-            pos2(rect.left() + icon_size * 0.5, rect.center().y),
+            pos2(rect.left() + pad_x + icon_size * 0.5, rect.center().y),
             vec2(icon_size, icon_size),
         ),
         Icon::Doc,
@@ -434,12 +483,13 @@ fn draw_doc_chip(ui: &mut egui::Ui, label: &str) {
     );
     ui.painter().galley(
         pos2(
-            rect.left() + icon_size + gap,
+            rect.left() + pad_x + icon_size + gap,
             rect.center().y - galley.size().y * 0.5,
         ),
         galley,
         color,
     );
+    resp
 }
 
 fn icon_button(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) -> egui::Response {
@@ -483,7 +533,7 @@ fn window_control_button(ui: &mut egui::Ui, icon: Icon, is_close: bool) -> egui:
         let hover_bg = if is_close {
             Color32::from_rgb(196, 43, 28)
         } else {
-            Color32::from_rgb(42, 44, 50)
+            Color32::from_rgb(44, 46, 52)
         };
         ui.painter().rect_filled(rect, 0.0, hover_bg);
     }
@@ -510,12 +560,22 @@ pub struct DshApp {
     last_load_ms: u128,
     llm_config: Option<LlmConfig>,
     llm_error: Option<String>,
+    selected_reasoning: Option<String>,
+    reasoning_menu_open: bool,
+    reasoning_menu_anchor: Option<egui::Pos2>,
+    just_opened_reasoning_menu: bool,
+    selected_doc_modes: HashSet<&'static str>,
+    active_tab: ChatTab,
+    expanded_reasoning: HashSet<String>,
     runtime: tokio::runtime::Runtime,
     client: reqwest::Client,
     chat_rx: Option<tokio::sync::mpsc::UnboundedReceiver<ChatEvent>>,
+    chat_task: Option<tokio::task::JoinHandle<()>>,
     is_streaming: bool,
+    stream_started_at: Option<Instant>,
     live_text: String,
     live_reasoning: String,
+    last_stream_tps: Option<f32>,
     turn_start_message_index: Option<usize>,
     expanded_workspaces: HashSet<String>,
     show_all_sessions: HashSet<String>,
@@ -543,6 +603,9 @@ impl DshApp {
             Ok(config) => (Some(config), None),
             Err(err) => (None, Some(format!("{err:#}"))),
         };
+        let selected_reasoning = llm_config
+            .as_ref()
+            .and_then(|config| config.reasoning_effort.clone());
         let mut expanded_workspaces = HashSet::new();
         if let Some(default) = workspaces.default_workspace() {
             expanded_workspaces.insert(default.id.clone());
@@ -560,12 +623,22 @@ impl DshApp {
             last_load_ms: 0,
             llm_config,
             llm_error,
+            selected_reasoning,
+            reasoning_menu_open: false,
+            reasoning_menu_anchor: None,
+            just_opened_reasoning_menu: false,
+            selected_doc_modes: HashSet::new(),
+            active_tab: ChatTab::Chat,
+            expanded_reasoning: HashSet::new(),
             runtime,
             client,
             chat_rx: None,
+            chat_task: None,
             is_streaming: false,
+            stream_started_at: None,
             live_text: String::new(),
             live_reasoning: String::new(),
+            last_stream_tps: None,
             turn_start_message_index: None,
             expanded_workspaces,
             show_all_sessions: HashSet::new(),
@@ -607,6 +680,9 @@ impl DshApp {
     fn select_session(&mut self, summary: SessionSummary) {
         let started = Instant::now();
         self.selected_id = Some(summary.id.clone());
+        self.active_tab = ChatTab::Chat;
+        self.last_stream_tps = None;
+        self.reasoning_menu_open = false;
         if let Some(workspace) = self
             .workspaces
             .workspaces
@@ -648,10 +724,7 @@ impl DshApp {
         };
         let provider = self.llm_config.as_ref().map(|config| config.provider.as_str());
         let model = self.llm_config.as_ref().map(|config| config.model.as_str());
-        let reasoning = self
-            .llm_config
-            .as_ref()
-            .and_then(|config| config.reasoning_effort.as_deref());
+        let reasoning = self.selected_reasoning.as_deref();
         match create_session(&self.paths, &workspace_path, provider, model, reasoning) {
             Ok(summary) => {
                 self.sessions.insert(0, summary.clone());
@@ -697,6 +770,29 @@ impl DshApp {
         }
     }
 
+    fn record_stream_stats(&mut self) {
+        if let Some(started) = self.stream_started_at.take() {
+            let secs = started.elapsed().as_secs_f32().max(0.25);
+            let total_chars = self.live_text.chars().count() + self.live_reasoning.chars().count();
+            if total_chars > 0 {
+                let est_tokens = (total_chars as f32) / 3.8;
+                self.last_stream_tps = Some((est_tokens / secs).max(1.0));
+            }
+        }
+    }
+
+    fn stop_streaming(&mut self) {
+        if let Some(handle) = self.chat_task.take() {
+            handle.abort();
+        }
+        self.chat_rx = None;
+        self.record_stream_stats();
+        self.finish_assistant_message(None);
+        self.is_streaming = false;
+        self.status = "Генерация остановлена".to_string();
+        self.persist_turn();
+    }
+
     fn poll_chat(&mut self, ctx: &egui::Context) {
         let mut events = Vec::new();
         if let Some(rx) = &mut self.chat_rx {
@@ -719,23 +815,27 @@ impl DshApp {
                     self.status = format!("Инструмент {} выполнен", call.name);
                 }
                 ChatEvent::Done => {
+                    self.record_stream_stats();
                     self.finish_assistant_message(None);
                     self.is_streaming = false;
                     self.chat_rx = None;
+                    self.chat_task = None;
                     self.status = "Ответ получен".to_string();
                     self.persist_turn();
                 }
                 ChatEvent::Error(message) => {
+                    self.record_stream_stats();
                     self.finish_assistant_message(None);
                     self.is_streaming = false;
                     self.chat_rx = None;
+                    self.chat_task = None;
                     self.status = format!("Ошибка LLM: {message}");
                     self.persist_turn();
                 }
             }
         }
         if self.is_streaming {
-            ctx.request_repaint_after(Duration::from_millis(50));
+            ctx.request_repaint_after(Duration::from_millis(75));
         }
     }
 
@@ -793,7 +893,7 @@ impl DshApp {
     }
 
     fn send_message(&mut self) {
-        let Some(config) = self.llm_config.clone() else {
+        let Some(mut config) = self.llm_config.clone() else {
             self.status = self
                 .llm_error
                 .clone()
@@ -804,34 +904,73 @@ impl DshApp {
         if text.is_empty() || self.is_streaming {
             return;
         }
-        let Some(session) = self.active_session.as_mut() else {
-            self.status = "Сначала выберите сессию".to_string();
-            return;
+        config.reasoning_effort = self.selected_reasoning.clone();
+        self.reasoning_menu_open = false;
+
+        let (cwd, mut messages, session_id, derived_preview_title) = {
+            let Some(session) = self.active_session.as_mut() else {
+                self.status = "Сначала выберите сессию".to_string();
+                return;
+            };
+            let messages = build_api_messages(session, &text);
+            let cwd = session.cwd.clone();
+            self.turn_start_message_index = Some(session.messages.len());
+            let user_time = now_ms();
+            let needs_title = session.title == "Новая сессия" || session.title.trim().is_empty();
+            let preview_title = if needs_title {
+                Some(derive_preview_title(&text))
+            } else {
+                None
+            };
+            session.messages.push(ChatMessage {
+                id: format!("local-user-{user_time}"),
+                role: Role::User,
+                time_ms: user_time,
+                turn: None,
+                step: None,
+                usage_tokens: None,
+                blocks: vec![MessageBlock::Text(text)],
+            });
+            (cwd, messages, session.id.clone(), preview_title)
         };
-        let mut messages = build_api_messages(session, &text);
-        let cwd = session.cwd.clone();
-        self.turn_start_message_index = Some(session.messages.len());
-        let user_time = now_ms();
-        session.messages.push(ChatMessage {
-            id: format!("local-user-{user_time}"),
-            role: Role::User,
-            time_ms: user_time,
-            turn: None,
-            step: None,
-            usage_tokens: None,
-            blocks: vec![MessageBlock::Text(text)],
-        });
+
+        // Показываем заголовок сразу в сайдбаре и шапке, не меняя session.title до append_turn(),
+        // чтобы session.rs корректно записал событие session/title в JSONL.
+        if let Some(preview_title) = derived_preview_title {
+            if let Some(summary) = self.sessions.iter_mut().find(|s| s.id == session_id) {
+                summary.title = preview_title;
+                summary.blank = false;
+                summary.updated_at_ms = now_ms();
+            }
+        }
+
         self.composer_text.clear();
         self.live_text.clear();
         self.live_reasoning.clear();
+        self.last_stream_tps = None;
         self.is_streaming = true;
+        self.stream_started_at = Some(Instant::now());
         self.status = format!("Запрос к {}/{}…", config.provider, config.model);
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         self.chat_rx = Some(rx);
         let client = self.client.clone();
-        self.runtime.spawn(async move {
+        self.chat_task = Some(self.runtime.spawn(async move {
             let _ = run_turn(&client, &config, &mut messages, &cwd, tx).await;
-        });
+        }));
+    }
+
+    fn current_header_title(&self) -> String {
+        if let Some(id) = self.selected_id.as_deref() {
+            if let Some(summary) = self.sessions.iter().find(|s| s.id == id) {
+                if !summary.title.trim().is_empty() {
+                    return summary.title.clone();
+                }
+            }
+        }
+        self.active_session
+            .as_ref()
+            .map(|s| s.title.clone())
+            .unwrap_or_else(|| "Новая сессия".to_string())
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
@@ -888,12 +1027,12 @@ impl DshApp {
         if new_session_button(ui) {
             self.new_session();
         }
-        ui.add_space(12.0);
+        ui.add_space(10.0);
         nav_item(ui, Icon::Grid, "Workbenches", Some("Sessions"));
         nav_item(ui, Icon::Sparkle, "Плагины", None);
         nav_item(ui, Icon::Clock, "Задачи автоматизации", None);
         nav_item(ui, Icon::MoreGrid, "Ещё", None);
-        ui.add_space(14.0);
+        ui.add_space(12.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);
             ui.label(RichText::new("Рабочие пространства").size(12.5).color(MUTED));
@@ -970,7 +1109,7 @@ impl DshApp {
                     }
                     if items.len() > limit {
                         let (more_rect, more_resp) = ui.allocate_exact_size(
-                            vec2(ui.available_width(), 26.0),
+                            vec2(ui.available_width(), 24.0),
                             Sense::click(),
                         );
                         let more_color = if more_resp.hovered() { TEXT } else { MUTED };
@@ -1031,7 +1170,6 @@ impl DshApp {
             );
         });
 
-        // Тонкая вертикальная линия только справа, без рамки по внешнему периметру окна
         ui.painter().line_segment(
             [
                 pos2(panel_rect.right() + 10.0, panel_rect.top() - 8.0),
@@ -1079,10 +1217,9 @@ impl DshApp {
     }
 
     fn empty_state(&mut self, ui: &mut egui::Ui) {
-        let top = ((ui.available_height() - 260.0) * 0.48).max(28.0);
+        let top = ((ui.available_height() - 256.0) * 0.48).max(28.0);
         ui.add_space(top);
 
-        // Точное центрирование заголовка и бейджа по измеренной ширине
         let title_galley = ui.painter().layout_no_wrap(
             "В неизвестность".to_string(),
             FontId::new(27.0, semibold_family()),
@@ -1090,7 +1227,7 @@ impl DshApp {
         );
         let badge_galley = ui.painter().layout_no_wrap(
             "предварительный просмотр".to_string(),
-            FontId::proportional(11.5),
+            FontId::proportional(11.0),
             Color32::from_rgb(178, 182, 192),
         );
         let hero_icon_w = 34.0;
@@ -1130,7 +1267,8 @@ impl DshApp {
     }
 
     fn messages_view(&mut self, ui: &mut egui::Ui) {
-        let Some(session) = &self.active_session else {
+        let header_title = self.current_header_title();
+        let Some(_) = &self.active_session else {
             return;
         };
 
@@ -1138,9 +1276,9 @@ impl DshApp {
         ui.horizontal(|ui| {
             let short_title = truncate_to_width(
                 ui.painter(),
-                &session.title,
+                &header_title,
                 FontId::new(15.0, semibold_family()),
-                290.0,
+                320.0,
             );
             ui.label(
                 RichText::new(short_title)
@@ -1163,17 +1301,50 @@ impl DshApp {
         });
 
         ui.add_space(8.0);
-        // Вкладки: Чат / Траектория / ... (подчёркивание вплотную к линии-разделителю)
+        // Вкладки: Чат / Траектория / ...
         let mut active_tab_span: Option<(f32, f32)> = None;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 20.0;
-            let chat_resp = ui.label(
-                RichText::new("Чат")
-                    .font(FontId::new(13.5, semibold_family()))
-                    .color(ACCENT),
+            let chat_active = self.active_tab == ChatTab::Chat;
+            let chat_resp = ui.add(
+                egui::Label::new(
+                    RichText::new("Чат")
+                        .font(if chat_active {
+                            FontId::new(13.5, semibold_family())
+                        } else {
+                            FontId::proportional(13.5)
+                        })
+                        .color(if chat_active { ACCENT } else { MUTED }),
+                )
+                .sense(Sense::click()),
             );
-            active_tab_span = Some((chat_resp.rect.left(), chat_resp.rect.right()));
-            ui.label(RichText::new("Траектория").size(13.5).color(MUTED));
+            if chat_resp.clicked() {
+                self.active_tab = ChatTab::Chat;
+            }
+            if chat_active {
+                active_tab_span = Some((chat_resp.rect.left(), chat_resp.rect.right()));
+            }
+
+            let traj_active = self.active_tab == ChatTab::Trajectory;
+            let traj_resp = ui.add(
+                egui::Label::new(
+                    RichText::new("Траектория")
+                        .font(if traj_active {
+                            FontId::new(13.5, semibold_family())
+                        } else {
+                            FontId::proportional(13.5)
+                        })
+                        .color(if traj_active { ACCENT } else { MUTED }),
+                )
+                .sense(Sense::click()),
+            );
+            if traj_resp.clicked() {
+                self.active_tab = ChatTab::Trajectory;
+            }
+            if traj_active {
+                active_tab_span = Some((traj_resp.rect.left(), traj_resp.rect.right()));
+            }
+
             ui.label(RichText::new("...").size(13.5).color(MUTED));
         });
 
@@ -1197,37 +1368,45 @@ impl DshApp {
         );
         let col_width = ui.available_width().min(MESSAGE_COL_WIDTH);
 
-        let mut env_title: Option<String> = None;
-        let mut env_path: Option<String> = None;
-        let mut tick_count: usize = 0;
-
-        if let Some(session) = &self.active_session {
-            env_path = Some(session.cwd.to_string_lossy().into_owned());
-            env_title = Some(
-                self.workspaces
-                    .workspaces
-                    .iter()
-                    .find(|w| w.path == session.cwd)
-                    .map(|w| workspace_display_title(&self.workspaces, w))
-                    .unwrap_or_else(|| {
-                        session
-                            .cwd
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("workspace")
-                            .to_string()
-                    }),
-            );
-            tick_count = session
+        let (env_short_name, env_path, tick_count) = if let Some(session) = &self.active_session {
+            let short = session
+                .cwd
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+                .unwrap_or_else(|| {
+                    self.workspaces
+                        .workspaces
+                        .iter()
+                        .find(|w| w.path == session.cwd)
+                        .map(|w| w.title.clone())
+                        .unwrap_or_else(|| "workspace".to_string())
+                });
+            let path = session.cwd.to_string_lossy().into_owned();
+            let ticks = session
                 .messages
                 .iter()
                 .filter(|m| matches!(m.role, Role::User | Role::Assistant))
                 .count();
-        }
+            (Some(short), Some(path), ticks)
+        } else {
+            (None, None, 0)
+        };
+
+        let mut expanded_reasoning = std::mem::take(&mut self.expanded_reasoning);
+        let active_tab = self.active_tab;
+        let is_streaming = self.is_streaming;
+        let live_text = self.live_text.clone();
+        let live_reasoning = self.live_reasoning.clone();
+        let elapsed_secs = self
+            .stream_started_at
+            .map(|s| s.elapsed().as_secs())
+            .unwrap_or(0);
 
         egui::ScrollArea::vertical()
             .auto_shrink(false)
-            .stick_to_bottom(true)
+            .stick_to_bottom(active_tab == ChatTab::Chat)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
@@ -1238,52 +1417,63 @@ impl DshApp {
                         |ui| {
                             ui.set_width(col_width);
                             if let Some(session) = &self.active_session {
-                                for message in &session.messages {
-                                    render_message_clean(ui, message);
-                                    ui.add_space(18.0);
+                                match active_tab {
+                                    ChatTab::Chat => {
+                                        for message in &session.messages {
+                                            render_message_clean(
+                                                ui,
+                                                message,
+                                                col_width,
+                                                &mut expanded_reasoning,
+                                            );
+                                            ui.add_space(16.0);
+                                        }
+                                        if is_streaming
+                                            || !live_text.is_empty()
+                                            || !live_reasoning.is_empty()
+                                        {
+                                            if !live_reasoning.is_empty() {
+                                                render_reasoning_block(
+                                                    ui,
+                                                    "live-reasoning",
+                                                    &format!(
+                                                        "Глубокое размышление в течение {} с",
+                                                        elapsed_secs.max(1)
+                                                    ),
+                                                    &live_reasoning,
+                                                    &mut expanded_reasoning,
+                                                    is_streaming,
+                                                );
+                                                ui.add_space(8.0);
+                                            } else if live_text.is_empty() && is_streaming {
+                                                render_thinking_indicator(ui, elapsed_secs);
+                                                ui.add_space(8.0);
+                                            }
+                                            if !live_text.is_empty() {
+                                                render_markdown(ui, &truncate(&live_text, 12_000));
+                                                ui.add_space(14.0);
+                                            }
+                                        }
+                                    }
+                                    ChatTab::Trajectory => {
+                                        render_trajectory_view(ui, session);
+                                    }
                                 }
                             }
-                            if self.is_streaming
-                                || !self.live_text.is_empty()
-                                || !self.live_reasoning.is_empty()
-                            {
-                                let mut blocks = Vec::new();
-                                if !self.live_reasoning.is_empty() {
-                                    blocks.push(MessageBlock::Reasoning(
-                                        self.live_reasoning.clone(),
-                                    ));
-                                }
-                                if !self.live_text.is_empty() {
-                                    blocks.push(MessageBlock::Text(self.live_text.clone()));
-                                } else if self.is_streaming {
-                                    blocks.push(MessageBlock::Text("…".to_string()));
-                                }
-                                let live = ChatMessage {
-                                    id: "streaming-assistant".to_string(),
-                                    role: Role::Assistant,
-                                    time_ms: now_ms(),
-                                    turn: None,
-                                    step: None,
-                                    usage_tokens: None,
-                                    blocks,
-                                };
-                                render_message_clean(ui, &live);
-                                ui.add_space(16.0);
-                            }
-                            ui.add_space(14.0);
+                            ui.add_space(18.0);
                         },
                     );
                 });
             });
+        self.expanded_reasoning = expanded_reasoning;
 
-        // Боковые декоративно-навигационные элементы (показываем, только если не перекрывают текст)
         let side_space = (content_rect.width() - col_width) * 0.5;
-        if side_space >= 44.0 && tick_count > 1 {
+        if active_tab == ChatTab::Chat && side_space >= 44.0 && tick_count > 1 {
             let shown_ticks = tick_count.min(20);
-            let step_y = 9.0;
+            let step_y = 8.0;
             let total_h = (shown_ticks as f32 - 1.0) * step_y;
             let start_y = content_rect.center().y - total_h * 0.5;
-            let x = content_rect.left() + 8.0;
+            let x = content_rect.left() + 10.0;
             for i in 0..shown_ticks {
                 let is_last = i + 1 == shown_ticks;
                 let y = start_y + i as f32 * step_y;
@@ -1300,12 +1490,12 @@ impl DshApp {
             }
         }
 
-        if side_space >= 270.0 {
-            if let (Some(title), Some(path)) = (env_title, env_path) {
-                let card_w = 248.0;
+        if active_tab == ChatTab::Chat && side_space >= 276.0 {
+            if let (Some(short_name), Some(path)) = (env_short_name, env_path) {
+                let card_w = (side_space - 20.0).clamp(236.0, 268.0);
                 let card_h = 62.0;
                 let card_rect = Rect::from_min_size(
-                    pos2(content_rect.right() - card_w - 6.0, content_rect.top() + 18.0),
+                    pos2(content_rect.right() - card_w - 6.0, content_rect.top() + 16.0),
                     vec2(card_w, card_h),
                 );
                 ui.painter().rect(
@@ -1330,7 +1520,7 @@ impl DshApp {
                     vec2(14.0, 14.0),
                 );
                 paint_icon(ui.painter(), icon_rect, Icon::Folder, TEXT_DIM);
-                let env_label = format!("{title}  ·  {path}");
+                let env_label = format!("{short_name} - {path}");
                 let trimmed = truncate_to_width(
                     ui.painter(),
                     &env_label,
@@ -1351,7 +1541,7 @@ impl DshApp {
         }
     }
 
-    fn settings_row(&self, ui: &mut egui::Ui, width: f32) {
+    fn settings_row(&mut self, ui: &mut egui::Ui, width: f32) {
         let workspace_title = self
             .active_session
             .as_ref()
@@ -1369,8 +1559,9 @@ impl DshApp {
             })
             .unwrap_or_else(|| "Рабочая область по умолчанию".to_string());
 
+        let mut toggled_doc: Option<&'static str> = None;
         ui.allocate_ui_with_layout(
-            vec2(width, 22.0),
+            vec2(width, 24.0),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
@@ -1379,7 +1570,7 @@ impl DshApp {
                     ui.painter(),
                     &workspace_title,
                     FontId::proportional(13.0),
-                    230.0,
+                    240.0,
                 );
                 ui.label(RichText::new(shown_ws).size(13.0).color(TEXT_DIM));
                 draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
@@ -1390,13 +1581,21 @@ impl DshApp {
                 draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 14.0;
+                    ui.spacing_mut().item_spacing.x = 12.0;
                     for label in ["Excel", "Word", "PPT"] {
-                        draw_doc_chip(ui, label);
+                        let active = self.selected_doc_modes.contains(label);
+                        if draw_doc_chip(ui, label, active).clicked() {
+                            toggled_doc = Some(label);
+                        }
                     }
                 });
             },
         );
+        if let Some(doc) = toggled_doc {
+            if !self.selected_doc_modes.remove(doc) {
+                self.selected_doc_modes.insert(doc);
+            }
+        }
     }
 
     fn composer(&mut self, ui: &mut egui::Ui, width: f32, in_chat: bool) {
@@ -1411,6 +1610,26 @@ impl DshApp {
             "Запись в рабочей области"
         };
 
+        let composer_id = egui::Id::unique("composer_text_edit");
+        let focused = ui.ctx().memory(|m| m.has_focus(composer_id));
+        let submit_enter = focused
+            && ui.input_mut(|i| {
+                if i.key_pressed(egui::Key::Enter)
+                    && !i.modifiers.shift
+                    && !i.modifiers.ctrl
+                    && !i.modifiers.alt
+                    && !i.modifiers.command
+                {
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                } else {
+                    false
+                }
+            });
+
+        let mut should_send = submit_enter && !self.composer_text.trim().is_empty() && !self.is_streaming;
+        let mut should_stop = false;
+        let mut clicked_model_anchor: Option<egui::Pos2> = None;
+
         ui.allocate_ui_with_layout(
             vec2(width, 0.0),
             egui::Layout::top_down(egui::Align::Min),
@@ -1419,11 +1638,12 @@ impl DshApp {
                     .fill(COMPOSER)
                     .stroke(Stroke::new(1.0, COMPOSER_BORDER))
                     .corner_radius(16.0)
-                    .inner_margin(egui::Margin::symmetric(16, 14))
+                    .inner_margin(egui::Margin::symmetric(16, 13))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.add(
                             egui::TextEdit::multiline(&mut self.composer_text)
+                                .id(composer_id)
                                 .frame(egui::Frame::NONE)
                                 .hint_text(hint)
                                 .font(FontId::proportional(BODY_SIZE))
@@ -1453,44 +1673,195 @@ impl DshApp {
                             draw_icon(ui, Icon::Shield, 14.0, TEXT_DIM);
                             ui.add_space(2.0);
                             ui.label(RichText::new(access_label).size(13.0).color(TEXT_DIM));
-                            draw_icon(ui, Icon::ChevronDown, 11.5, MUTED);
+                            draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                let can_send =
-                                    !self.composer_text.trim().is_empty() && !self.is_streaming;
-                                let (send_rect, send_resp) =
+                                let (action_rect, action_resp) =
                                     ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
-                                let send_fill = if can_send {
-                                    Color32::from_rgb(77, 107, 254)
-                                } else {
-                                    Color32::from_rgb(74, 88, 112)
-                                };
-                                ui.painter().rect_filled(send_rect, 16.0, send_fill);
-                                paint_icon(
-                                    ui.painter(),
-                                    Rect::from_center_size(send_rect.center(), vec2(14.5, 14.5)),
-                                    Icon::ArrowUp,
-                                    if can_send {
-                                        Color32::WHITE
+                                if self.is_streaming {
+                                    let stop_fill = if action_resp.hovered() {
+                                        Color32::from_rgb(94, 98, 110)
                                     } else {
-                                        Color32::from_rgb(192, 200, 214)
-                                    },
-                                );
-                                if can_send && send_resp.clicked() {
-                                    self.send_message();
+                                        Color32::from_rgb(72, 76, 86)
+                                    };
+                                    ui.painter().rect_filled(action_rect, 16.0, stop_fill);
+                                    paint_icon(
+                                        ui.painter(),
+                                        Rect::from_center_size(
+                                            action_rect.center(),
+                                            vec2(14.0, 14.0),
+                                        ),
+                                        Icon::Stop,
+                                        TEXT,
+                                    );
+                                    if action_resp
+                                        .on_hover_text("Остановить генерацию")
+                                        .clicked()
+                                    {
+                                        should_stop = true;
+                                    }
+                                } else {
+                                    let can_send = !self.composer_text.trim().is_empty();
+                                    let send_fill = if can_send {
+                                        if action_resp.hovered() {
+                                            Color32::from_rgb(94, 122, 255)
+                                        } else {
+                                            Color32::from_rgb(77, 107, 254)
+                                        }
+                                    } else {
+                                        Color32::from_rgb(74, 88, 112)
+                                    };
+                                    ui.painter().rect_filled(action_rect, 16.0, send_fill);
+                                    paint_icon(
+                                        ui.painter(),
+                                        Rect::from_center_size(
+                                            action_rect.center(),
+                                            vec2(14.5, 14.5),
+                                        ),
+                                        Icon::ArrowUp,
+                                        if can_send {
+                                            Color32::WHITE
+                                        } else {
+                                            Color32::from_rgb(192, 200, 214)
+                                        },
+                                    );
+                                    if can_send && action_resp.clicked() {
+                                        should_send = true;
+                                    }
                                 }
                                 ui.add_space(4.0);
                                 let model = self
                                     .llm_config
                                     .as_ref()
-                                    .map(model_display_name)
+                                    .map(|c| model_display_name(c, self.selected_reasoning.as_deref()))
                                     .unwrap_or_else(|| "Модель не найдена".to_string());
-                                draw_model_chip(ui, &model, in_chat && self.llm_config.is_some());
+                                let model_resp = draw_model_chip(
+                                    ui,
+                                    &model,
+                                    in_chat && self.llm_config.is_some(),
+                                );
+                                if self.llm_config.is_some() && model_resp.clicked() {
+                                    clicked_model_anchor = Some(model_resp.rect.right_top());
+                                }
                             });
                         });
                     });
             },
         );
+
+        if let Some(anchor) = clicked_model_anchor {
+            if self.reasoning_menu_open {
+                self.reasoning_menu_open = false;
+            } else {
+                self.reasoning_menu_open = true;
+                self.reasoning_menu_anchor = Some(anchor);
+                self.just_opened_reasoning_menu = true;
+            }
+        }
+        if should_stop {
+            self.stop_streaming();
+        } else if should_send {
+            self.send_message();
+        }
+    }
+
+    fn render_reasoning_popup(&mut self, ctx: &egui::Context) {
+        if !self.reasoning_menu_open {
+            self.just_opened_reasoning_menu = false;
+            return;
+        }
+        let mut close = false;
+        let mut picked: Option<Option<String>> = None;
+        let anchor = self.reasoning_menu_anchor.unwrap_or(pos2(800.0, 480.0));
+        let menu_w = 192.0;
+        let menu_h = 180.0;
+        let menu_pos = pos2(
+            (anchor.x - menu_w).max(16.0),
+            (anchor.y - menu_h - 8.0).max(44.0),
+        );
+        let area_resp = egui::Area::new(egui::Id::unique("reasoning_menu_popup"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(menu_pos)
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(36, 37, 42))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(58, 60, 68)))
+                    .corner_radius(10.0)
+                    .inner_margin(egui::Margin::symmetric(6, 6))
+                    .show(ui, |ui| {
+                        ui.set_width(menu_w - 12.0);
+                        ui.add_space(2.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(8.0);
+                            ui.label(
+                                RichText::new("Режим")
+                                    .size(11.5)
+                                    .color(MUTED),
+                            );
+                        });
+                        ui.add_space(4.0);
+                        let options: [(Option<&str>, &str); 5] = [
+                            (None, "по умолчанию"),
+                            (Some("low"), "Low"),
+                            (Some("medium"), "Medium"),
+                            (Some("high"), "High"),
+                            (Some("max"), "Max"),
+                        ];
+                        for (val, label) in options {
+                            let active = self.selected_reasoning.as_deref() == val;
+                            let (r, resp) = ui.allocate_exact_size(
+                                vec2(ui.available_width(), 27.0),
+                                Sense::click(),
+                            );
+                            if active {
+                                ui.painter().rect_filled(r, 6.0, ROW_ACTIVE);
+                            } else if resp.hovered() {
+                                ui.painter().rect_filled(r, 6.0, ROW_HOVER);
+                            }
+                            let text_color = if active || resp.hovered() { TEXT } else { TEXT_DIM };
+                            let g = ui.painter().layout_no_wrap(
+                                label.to_string(),
+                                FontId::proportional(13.0),
+                                text_color,
+                            );
+                            ui.painter().galley(
+                                pos2(r.left() + 8.0, r.center().y - g.size().y * 0.5),
+                                g,
+                                text_color,
+                            );
+                            if active {
+                                ui.painter().circle_filled(
+                                    pos2(r.right() - 10.0, r.center().y),
+                                    2.5,
+                                    ACCENT,
+                                );
+                            }
+                            if resp.clicked() {
+                                picked = Some(val.map(ToOwned::to_owned));
+                                close = true;
+                            }
+                        }
+                    });
+            });
+        if let Some(val) = picked {
+            self.selected_reasoning = val;
+        }
+        let clicked_outside = ctx.input(|i| {
+            i.pointer.any_click()
+                && i.pointer
+                    .interact_pos()
+                    .map(|p| !area_resp.response.rect.contains(p))
+                    .unwrap_or(false)
+        });
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape))
+            || (clicked_outside && !self.just_opened_reasoning_menu)
+        {
+            close = true;
+        }
+        self.just_opened_reasoning_menu = false;
+        if close {
+            self.reasoning_menu_open = false;
+        }
     }
 
     fn telemetry_bar(&self, ui: &mut egui::Ui, width: f32) {
@@ -1500,7 +1871,11 @@ impl DshApp {
         let mut parts = Vec::new();
         let turns = session.turns.max(session.last_turn);
         let steps = session.steps.max(session.messages.len() as u64);
-        parts.push(format!("Ходы: {turns}, шагов {steps}"));
+        if let Some(tps) = self.last_stream_tps {
+            parts.push(format!("Ходы: {turns}, шагов {steps} · {tps:.0} tok/s"));
+        } else {
+            parts.push(format!("Ходы: {turns}, шагов {steps}"));
+        }
         if let Some(tok) = session.total_tokens {
             parts.push(format!("{} ток", format_compact_tokens(tok)));
         }
@@ -1508,7 +1883,9 @@ impl DshApp {
             parts.push(format!("Попаданий кэш {pct}%"));
         }
         let line = parts.join("  ·  ");
-        let galley = ui.painter().layout_no_wrap(line.clone(), FontId::proportional(11.5), MUTED);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(line.clone(), FontId::proportional(11.5), MUTED);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(((width - galley.size().x) * 0.5).max(0.0));
@@ -1576,6 +1953,7 @@ impl eframe::App for DshApp {
                     .inner_margin(egui::Margin::symmetric(16, 10)),
             )
             .show(ui, |ui| self.conversation(ui));
+        self.render_reasoning_popup(ui.ctx());
     }
 }
 
@@ -1608,10 +1986,22 @@ fn configure_style(ctx: &egui::Context) {
             std::sync::Arc::new(FontData::from_owned(bytes)),
         );
         let mut semibold = vec!["segoe_semibold".to_string()];
-        semibold.extend(prop_fallback);
+        semibold.extend(prop_fallback.clone());
         fonts.families.insert(semibold_family(), semibold);
     } else {
-        fonts.families.insert(semibold_family(), prop_fallback);
+        fonts.families.insert(semibold_family(), prop_fallback.clone());
+    }
+
+    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\segoeuii.ttf") {
+        fonts.font_data.insert(
+            "segoe_italic".to_string(),
+            std::sync::Arc::new(FontData::from_owned(bytes)),
+        );
+        let mut italic = vec!["segoe_italic".to_string()];
+        italic.extend(prop_fallback);
+        fonts.families.insert(italic_family(), italic);
+    } else {
+        fonts.families.insert(italic_family(), prop_fallback);
     }
 
     if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\consola.ttf") {
@@ -1659,7 +2049,7 @@ fn configure_style(ctx: &egui::Context) {
 }
 
 fn new_session_button(ui: &mut egui::Ui) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
     let fill = if response.hovered() {
         NEW_SESSION_HOVER
     } else {
@@ -1671,7 +2061,7 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
         FontId::new(13.5, semibold_family()),
         TEXT,
     );
-    let icon_size = 15.5;
+    let icon_size = 15.0;
     let total_w = icon_size + 8.0 + galley.size().x;
     let start_x = rect.center().x - total_w / 2.0;
     paint_icon(
@@ -1695,7 +2085,7 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
 }
 
 fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 29.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
     if response.hovered() {
         ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
     }
@@ -1704,7 +2094,7 @@ fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
     } else {
         TEXT_DIM
     };
-    let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.5, 15.5));
+    let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.0, 15.0));
     if accented {
         paint_icon(ui.painter(), icon_rect, Icon::FolderFilled, FOLDER_ACTIVE);
     } else {
@@ -1723,13 +2113,13 @@ fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
 }
 
 fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, badge: Option<&str>) {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 29.0), Sense::click());
     if response.hovered() {
         ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
     }
     paint_icon(
         ui.painter(),
-        Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(16.0, 16.0)),
+        Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.5, 15.5)),
         icon,
         TEXT_DIM,
     );
@@ -1764,14 +2154,14 @@ fn workspace_display_title(registry: &WorkspaceRegistry, workspace: &WorkspaceIn
     }
 }
 
-fn model_display_name(config: &LlmConfig) -> String {
+fn model_display_name(config: &LlmConfig, reasoning: Option<&str>) -> String {
     let model = match config.model.as_str() {
         "deepseek-v4.1-flash-1214-uncensored" => "DeepSeek V4.1 Flash 1214".to_string(),
         other => other.to_string(),
     };
-    match config.reasoning_effort.as_deref() {
+    match reasoning {
         Some(effort) if !effort.is_empty() => format!("{model} {}", capitalize(effort)),
-        _ => model,
+        _ => format!("{model} по умолчанию"),
     }
 }
 
@@ -1780,6 +2170,15 @@ fn capitalize(text: &str) -> String {
     match chars.next() {
         Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
         None => String::new(),
+    }
+}
+
+fn derive_preview_title(text: &str) -> String {
+    let clean = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if clean.is_empty() {
+        "Новая сессия".to_string()
+    } else {
+        clean.chars().take(60).collect()
     }
 }
 
@@ -1811,7 +2210,7 @@ fn session_matches(summary: &SessionSummary, query: &str) -> bool {
 
 fn session_row(ui: &mut egui::Ui, summary: &SessionSummary, selected: bool) -> bool {
     let age = format_short_age(summary.updated_at_ms);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 29.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
     if selected {
         ui.painter().rect_filled(rect, 7.0, ROW_ACTIVE);
     } else if response.hovered() {
@@ -1874,33 +2273,194 @@ fn truncate_to_width(painter: &egui::Painter, text: &str, font: FontId, max_widt
     }
 }
 
+fn render_reasoning_block(
+    ui: &mut egui::Ui,
+    id: &str,
+    title: &str,
+    text: &str,
+    expanded: &mut HashSet<String>,
+    is_streaming: bool,
+) {
+    let open = expanded.contains(id);
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
+    }
+    let color = if resp.hovered() { TEXT } else { TEXT_DIM };
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(
+            pos2(rect.left() + 10.0, rect.center().y),
+            vec2(12.0, 12.0),
+        ),
+        if open {
+            Icon::ChevronDown
+        } else {
+            Icon::ChevronRight
+        },
+        MUTED,
+    );
+    let label = if is_streaming {
+        format!("{title}…")
+    } else {
+        title.to_string()
+    };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label, FontId::proportional(13.0), color);
+    ui.painter().galley(
+        pos2(
+            rect.left() + 24.0,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        color,
+    );
+    if resp.clicked() {
+        if open {
+            expanded.remove(id);
+        } else {
+            expanded.insert(id.to_string());
+        }
+    }
+    if open {
+        ui.add_space(4.0);
+        ui.add(
+            egui::Label::new(
+                RichText::new(truncate(text, 8_000))
+                    .size(13.0)
+                    .color(MUTED),
+            )
+            .wrap(),
+        );
+        ui.add_space(4.0);
+    }
+}
+
+fn render_thinking_indicator(ui: &mut egui::Ui, elapsed_secs: u64) {
+    ui.horizontal(|ui| {
+        ui.add(egui::Spinner::new().size(14.0));
+        ui.label(
+            RichText::new(format!("Размышление… {} с", elapsed_secs.max(1)))
+                .size(13.0)
+                .color(MUTED),
+        );
+    });
+}
+
+fn render_trajectory_view(ui: &mut egui::Ui, session: &Session) {
+    for message in &session.messages {
+        let (label, color) = match message.role {
+            Role::User => ("Вы", ACCENT),
+            Role::Assistant => ("Ассистент", TEXT_DIM),
+            Role::Tool => ("Инструмент", MUTED),
+            Role::System => ("Система", MUTED),
+        };
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(label).size(12.0).strong().color(color));
+            if let Some(turn) = message.turn {
+                ui.label(RichText::new(format!("ход {turn}")).size(11.0).color(MUTED));
+            }
+            if let Some(step) = message.step {
+                ui.label(RichText::new(format!("шаг {step}")).size(11.0).color(MUTED));
+            }
+            if message.time_ms > 0 {
+                ui.label(
+                    RichText::new(format_local_hm(message.time_ms))
+                        .size(11.0)
+                        .color(MUTED),
+                );
+            }
+        });
+        for block in &message.blocks {
+            match block {
+                MessageBlock::Text(text) => {
+                    let preview = truncate(text, 400).replace('\n', " ");
+                    ui.label(RichText::new(preview).size(13.0).color(TEXT_DIM));
+                }
+                MessageBlock::Reasoning(text) => {
+                    ui.label(
+                        RichText::new(format!(
+                            "Размышления · {} симв.",
+                            text.chars().count()
+                        ))
+                        .size(12.5)
+                        .color(MUTED),
+                    );
+                }
+                MessageBlock::ToolCall { name, .. } => {
+                    ui.label(
+                        RichText::new(format!("Вызов инструмента · {name}"))
+                            .size(12.5)
+                            .color(MUTED),
+                    );
+                }
+                MessageBlock::ToolResult { name, text, .. } => {
+                    let title = name
+                        .as_deref()
+                        .map(|name| format!("Результат · {name}"))
+                        .unwrap_or_else(|| "Результат инструмента".to_string());
+                    ui.label(
+                        RichText::new(format!("{title} · {} симв.", text.chars().count()))
+                            .size(12.5)
+                            .color(MUTED),
+                    );
+                }
+            }
+        }
+        ui.add_space(8.0);
+    }
+}
+
 /// Рендер сообщений без тяжёлых рамок, с футером действий для ответов ассистента
-fn render_message_clean(ui: &mut egui::Ui, message: &ChatMessage) {
+fn render_message_clean(
+    ui: &mut egui::Ui,
+    message: &ChatMessage,
+    col_width: f32,
+    expanded_reasoning: &mut HashSet<String>,
+) {
     ui.push_id(&message.id, |ui| match message.role {
         Role::User => {
-            egui::Frame::new()
-                .fill(CARD_USER)
-                .corner_radius(10.0)
-                .inner_margin(egui::Margin::symmetric(14, 10))
-                .show(ui, |ui| {
-                    for block in &message.blocks {
-                        if let MessageBlock::Text(text) = block {
-                            let mut job = LayoutJob::default();
-                            job.append(
-                                &truncate(text, 12_000),
-                                0.0,
-                                TextFormat {
-                                    font_id: FontId::proportional(BODY_SIZE),
-                                    color: TEXT,
-                                    line_height: Some(BODY_LINE_HEIGHT),
-                                    underline: Stroke::NONE,
-                                    ..Default::default()
-                                },
+            let text = message
+                .blocks
+                .iter()
+                .filter_map(|block| match block {
+                    MessageBlock::Text(text) => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            let max_w = (col_width * 0.78).max(160.0);
+            let font = FontId::proportional(BODY_SIZE);
+            let galley = ui
+                .painter()
+                .layout(truncate(&text, 12_000), font.clone(), TEXT, max_w);
+            let bubble_w = (galley.size().x + 28.0).min(max_w + 28.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(bubble_w, 0.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.set_width(bubble_w);
+                        egui::Frame::new()
+                            .fill(CARD_USER)
+                            .corner_radius(12.0)
+                            .inner_margin(egui::Margin::symmetric(14, 10))
+                            .show(ui, |ui| {
+                                ui.set_width((bubble_w - 28.0).max(40.0));
+                                ui.add(egui::Label::new(galley).wrap());
+                            });
+                        ui.add_space(4.0);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(format_local_hm(message.time_ms))
+                                    .size(11.0)
+                                    .color(MUTED),
                             );
-                            ui.add(egui::Label::new(job).wrap());
-                        }
-                    }
-                });
+                        });
+                    },
+                );
+            });
         }
         Role::Assistant | Role::System => {
             let mut has_text_block = false;
@@ -1913,26 +2473,14 @@ fn render_message_clean(ui: &mut egui::Ui, message: &ChatMessage) {
                         render_markdown(ui, &truncate(text, 12_000));
                     }
                     MessageBlock::Reasoning(text) => {
-                        egui::CollapsingHeader::new(
-                            RichText::new(format!(
-                                "Размышления · {} симв.",
-                                text.chars().count()
-                            ))
-                            .size(12.5)
-                            .color(MUTED),
-                        )
-                        .id_salt(("reasoning", block_index))
-                        .default_open(false)
-                        .show(ui, |ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(truncate(text, 8_000))
-                                        .size(13.0)
-                                        .color(MUTED),
-                                )
-                                .wrap(),
-                            );
-                        });
+                        render_reasoning_block(
+                            ui,
+                            &format!("reasoning-{block_index}"),
+                            "Глубокое размышление",
+                            text,
+                            expanded_reasoning,
+                            false,
+                        );
                     }
                     MessageBlock::ToolCall {
                         name, arguments, ..
@@ -2043,7 +2591,7 @@ fn render_assistant_footer(ui: &mut egui::Ui, message: &ChatMessage, copy_text: 
             );
             ui.add_space(4.0);
         }
-        let ts = format_short_timestamp(message.time_ms);
+        let ts = format_local_short(message.time_ms);
         if !ts.is_empty() {
             ui.label(RichText::new(ts).size(11.5).color(MUTED));
         }
@@ -2094,6 +2642,21 @@ fn render_markdown(ui: &mut egui::Ui, text: &str) {
 
         if trimmed_start.is_empty() {
             ui.add_space(8.0);
+            continue;
+        }
+
+        if matches!(trimmed_start, "---" | "***" | "___") {
+            ui.add_space(6.0);
+            let (rect, _) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+            ui.painter().line_segment(
+                [
+                    pos2(rect.left(), rect.center().y),
+                    pos2(rect.right(), rect.center().y),
+                ],
+                Stroke::new(1.0, BORDER),
+            );
+            ui.add_space(6.0);
             continue;
         }
 
@@ -2211,115 +2774,151 @@ fn parse_numbered_item(line: &str) -> Option<(String, &str)> {
     }
 }
 
+fn append_inline_text(
+    job: &mut LayoutJob,
+    text: &str,
+    font_id: FontId,
+    color: Color32,
+    background: Color32,
+) {
+    if text.is_empty() {
+        return;
+    }
+    job.append(
+        text,
+        0.0,
+        TextFormat {
+            font_id,
+            color,
+            background,
+            line_height: Some(BODY_LINE_HEIGHT),
+            underline: Stroke::NONE,
+            ..Default::default()
+        },
+    );
+}
+
 fn append_inline_markdown(job: &mut LayoutJob, input: &str, size: f32) {
     let mut rest = input;
     while !rest.is_empty() {
         let next_code = rest.find('`');
+        let next_triple = rest.find("***");
         let next_bold = rest.find("**");
-
-        match (next_code, next_bold) {
-            (Some(c), b) if b.is_none() || c < b.unwrap() => {
-                if c > 0 {
-                    job.append(
-                        &rest[..c],
-                        0.0,
-                        TextFormat {
-                            font_id: FontId::proportional(size),
-                            color: TEXT,
-                            line_height: Some(BODY_LINE_HEIGHT),
-                            underline: Stroke::NONE,
-                            ..Default::default()
-                        },
-                    );
-                }
-                let after = &rest[c + 1..];
-                if let Some(end) = after.find('`') {
-                    let padded = format!("\u{2009}{}\u{2009}", &after[..end]);
-                    job.append(
-                        &padded,
-                        0.0,
-                        TextFormat {
-                            font_id: FontId::monospace(size - 1.5),
-                            color: Color32::from_rgb(226, 230, 238),
-                            background: CODE_BG,
-                            line_height: Some(BODY_LINE_HEIGHT),
-                            underline: Stroke::NONE,
-                            ..Default::default()
-                        },
-                    );
-                    rest = &after[end + 1..];
-                } else {
-                    job.append(
-                        &rest[c..],
-                        0.0,
-                        TextFormat {
-                            font_id: FontId::proportional(size),
-                            color: TEXT,
-                            line_height: Some(BODY_LINE_HEIGHT),
-                            underline: Stroke::NONE,
-                            ..Default::default()
-                        },
-                    );
-                    break;
-                }
-            }
-            (_, Some(b)) => {
-                if b > 0 {
-                    job.append(
-                        &rest[..b],
-                        0.0,
-                        TextFormat {
-                            font_id: FontId::proportional(size),
-                            color: TEXT,
-                            line_height: Some(BODY_LINE_HEIGHT),
-                            underline: Stroke::NONE,
-                            ..Default::default()
-                        },
-                    );
-                }
-                let after = &rest[b + 2..];
-                if let Some(end) = after.find("**") {
-                    job.append(
-                        &after[..end],
-                        0.0,
-                        TextFormat {
-                            font_id: FontId::new(size, semibold_family()),
-                            color: Color32::from_rgb(246, 247, 250),
-                            line_height: Some(BODY_LINE_HEIGHT),
-                            underline: Stroke::NONE,
-                            ..Default::default()
-                        },
-                    );
-                    rest = &after[end + 2..];
-                } else {
-                    job.append(
-                        &rest[b..],
-                        0.0,
-                        TextFormat {
-                            font_id: FontId::proportional(size),
-                            color: TEXT,
-                            line_height: Some(BODY_LINE_HEIGHT),
-                            underline: Stroke::NONE,
-                            ..Default::default()
-                        },
-                    );
-                    break;
-                }
-            }
-            _ => {
-                job.append(
+        let next_italic = rest.find('*');
+        let min_pos = [next_code, next_triple, next_bold, next_italic]
+            .into_iter()
+            .flatten()
+            .min();
+        let Some(pos) = min_pos else {
+            append_inline_text(
+                job,
+                rest,
+                FontId::proportional(size),
+                TEXT,
+                Color32::TRANSPARENT,
+            );
+            break;
+        };
+        if pos > 0 {
+            append_inline_text(
+                job,
+                &rest[..pos],
+                FontId::proportional(size),
+                TEXT,
+                Color32::TRANSPARENT,
+            );
+            rest = &rest[pos..];
+            continue;
+        }
+        if rest.starts_with("***") {
+            if let Some(end) = rest[3..].find("***") {
+                append_inline_text(
+                    job,
+                    &rest[3..3 + end],
+                    FontId::new(size, italic_family()),
+                    Color32::from_rgb(246, 247, 250),
+                    Color32::TRANSPARENT,
+                );
+                rest = &rest[3 + end + 3..];
+            } else {
+                append_inline_text(
+                    job,
                     rest,
-                    0.0,
-                    TextFormat {
-                        font_id: FontId::proportional(size),
-                        color: TEXT,
-                        line_height: Some(BODY_LINE_HEIGHT),
-                        underline: Stroke::NONE,
-                        ..Default::default()
-                    },
+                    FontId::proportional(size),
+                    TEXT,
+                    Color32::TRANSPARENT,
                 );
                 break;
             }
+        } else if rest.starts_with("**") {
+            if let Some(end) = rest[2..].find("**") {
+                append_inline_text(
+                    job,
+                    &rest[2..2 + end],
+                    FontId::new(size, semibold_family()),
+                    Color32::from_rgb(246, 247, 250),
+                    Color32::TRANSPARENT,
+                );
+                rest = &rest[2 + end + 2..];
+            } else {
+                append_inline_text(
+                    job,
+                    rest,
+                    FontId::proportional(size),
+                    TEXT,
+                    Color32::TRANSPARENT,
+                );
+                break;
+            }
+        } else if rest.starts_with('`') {
+            if let Some(end) = rest[1..].find('`') {
+                append_inline_text(
+                    job,
+                    &rest[1..1 + end],
+                    FontId::monospace(size - 1.5),
+                    Color32::from_rgb(226, 230, 238),
+                    CODE_BG,
+                );
+                rest = &rest[1 + end + 1..];
+            } else {
+                append_inline_text(
+                    job,
+                    rest,
+                    FontId::proportional(size),
+                    TEXT,
+                    Color32::TRANSPARENT,
+                );
+                break;
+            }
+        } else if rest.starts_with('*') {
+            if let Some(end) = rest[1..].find('*') {
+                append_inline_text(
+                    job,
+                    &rest[1..1 + end],
+                    FontId::new(size, italic_family()),
+                    TEXT,
+                    Color32::TRANSPARENT,
+                );
+                rest = &rest[1 + end + 1..];
+            } else {
+                append_inline_text(
+                    job,
+                    rest,
+                    FontId::proportional(size),
+                    TEXT,
+                    Color32::TRANSPARENT,
+                );
+                break;
+            }
+        } else {
+            append_inline_text(
+                job,
+                rest,
+                FontId::proportional(size),
+                TEXT,
+                Color32::TRANSPARENT,
+            );
+            break;
         }
     }
 }
@@ -2382,7 +2981,117 @@ fn format_compact_tokens(tokens: u64) -> String {
     }
 }
 
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct WinSystemTime {
+    year: u16,
+    month: u16,
+    day_of_week: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    milliseconds: u16,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct WinTimeZoneInformation {
+    bias: i32,
+    standard_name: [u16; 32],
+    standard_date: WinSystemTime,
+    standard_bias: i32,
+    daylight_name: [u16; 32],
+    daylight_date: WinSystemTime,
+    daylight_bias: i32,
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetTimeZoneInformation(lpTimeZoneInformation: *mut WinTimeZoneInformation) -> u32;
+    fn SystemTimeToTzSpecificLocalTime(
+        lpTimeZoneInformation: *const WinTimeZoneInformation,
+        lpUniversalTime: *const WinSystemTime,
+        lpLocalTime: *mut WinSystemTime,
+    ) -> i32;
+}
+
+#[cfg(windows)]
+fn current_time_zone() -> Option<&'static WinTimeZoneInformation> {
+    static TZ: OnceLock<Option<WinTimeZoneInformation>> = OnceLock::new();
+    TZ.get_or_init(|| {
+        let mut tz = std::mem::MaybeUninit::<WinTimeZoneInformation>::zeroed();
+        let result = unsafe { GetTimeZoneInformation(tz.as_mut_ptr()) };
+        if result == u32::MAX {
+            None
+        } else {
+            Some(unsafe { tz.assume_init() })
+        }
+    })
+    .as_ref()
+}
+
+fn local_time_parts(time_ms: i64) -> Option<(u32, u32, u32, u32)> {
+    if time_ms <= 0 {
+        return None;
+    }
+    let total_secs = time_ms / 1000;
+    let days = total_secs.div_euclid(86_400);
+    let secs_of_day = total_secs.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    let hour = (secs_of_day / 3600) as u32;
+    let minute = ((secs_of_day % 3600) / 60) as u32;
+    #[cfg(windows)]
+    {
+        let utc = WinSystemTime {
+            year: year as u16,
+            month: month as u16,
+            day_of_week: 0,
+            day: day as u16,
+            hour: hour as u16,
+            minute: minute as u16,
+            second: (secs_of_day % 60) as u16,
+            milliseconds: 0,
+        };
+        let tz_ptr = current_time_zone()
+            .map(|tz| tz as *const WinTimeZoneInformation)
+            .unwrap_or(std::ptr::null());
+        let mut local = std::mem::MaybeUninit::<WinSystemTime>::zeroed();
+        let ok = unsafe { SystemTimeToTzSpecificLocalTime(tz_ptr, &utc, local.as_mut_ptr()) };
+        if ok != 0 {
+            let l = unsafe { local.assume_init() };
+            return Some((
+                l.year as u32,
+                l.month as u32,
+                l.day as u32,
+                l.hour as u32 * 60 + l.minute as u32,
+            ));
+        }
+    }
+    Some((year as u32, month, day, hour * 60 + minute))
+}
+
+fn format_local_hm(time_ms: i64) -> String {
+    match local_time_parts(time_ms) {
+        Some((_, _, _, minutes)) => format!("{:02}:{:02}", minutes / 60, minutes % 60),
+        None => String::new(),
+    }
+}
+
+fn format_local_short(time_ms: i64) -> String {
+    match local_time_parts(time_ms) {
+        Some((_, month, day, minutes)) => {
+            format!("{month}/{day} {:02}:{:02}", minutes / 60, minutes % 60)
+        }
+        None => String::new(),
+    }
+}
+
 /// Форматирует epoch-мс в `M/D HH:MM` (UTC, без внешних зависимостей вроде `chrono`).
+#[allow(dead_code)]
 fn format_short_timestamp(time_ms: i64) -> String {
     if time_ms <= 0 {
         return String::new();
