@@ -5,9 +5,10 @@ mod app;
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1500.0, 920.0])
+            .with_inner_size([1600.0, 960.0])
             .with_min_inner_size([1100.0, 700.0])
             .with_decorations(false)
+            .with_maximized(true)
             .with_title("DSH Native"),
         ..Default::default()
     };

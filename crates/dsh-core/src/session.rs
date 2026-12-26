@@ -39,6 +39,10 @@ pub struct Session {
     pub file_path: PathBuf,
     pub last_seq: Option<u64>,
     pub last_turn: u64,
+    pub turns: u64,
+    pub steps: u64,
+    pub total_tokens: Option<u64>,
+    pub cache_hit_pct: Option<u8>,
     pub messages: Vec<ChatMessage>,
 }
 
@@ -57,6 +61,7 @@ pub struct ChatMessage {
     pub time_ms: i64,
     pub turn: Option<u64>,
     pub step: Option<u64>,
+    pub usage_tokens: Option<u64>,
     pub blocks: Vec<MessageBlock>,
 }
 
@@ -210,11 +215,19 @@ pub fn load_session(summary: &SessionSummary) -> Result<Session> {
         file_path: summary.file_path.clone(),
         last_seq: None,
         last_turn: 0,
+        turns: summary.turns,
+        steps: summary.steps,
+        total_tokens: None,
+        cache_hit_pct: None,
         messages: Vec::new(),
     };
 
     let mut tool_names: HashMap<String, String> = HashMap::new();
     let mut seq_id: u64 = 0;
+    let mut sum_total_tokens: u64 = 0;
+    let mut sum_input_tokens: u64 = 0;
+    let mut sum_cache_read: u64 = 0;
+    let mut has_usage = false;
 
     for line in decompressed.split(|byte| *byte == b'\n') {
         if line.is_empty() {
@@ -276,6 +289,7 @@ pub fn load_session(summary: &SessionSummary) -> Result<Session> {
                         time_ms,
                         turn: None,
                         step: None,
+                        usage_tokens: None,
                         blocks,
                     });
                 }
@@ -290,6 +304,18 @@ pub fn load_session(summary: &SessionSummary) -> Result<Session> {
                         }
                     }
                 }
+                let (usage_total, usage_input, usage_cache) =
+                    extract_usage(data.get("usage"));
+                if let Some(t) = usage_total {
+                    sum_total_tokens = sum_total_tokens.saturating_add(t);
+                    has_usage = true;
+                }
+                if let Some(i) = usage_input {
+                    sum_input_tokens = sum_input_tokens.saturating_add(i);
+                }
+                if let Some(c) = usage_cache {
+                    sum_cache_read = sum_cache_read.saturating_add(c);
+                }
                 if !blocks.is_empty() {
                     seq_id += 1;
                     session.messages.push(ChatMessage {
@@ -298,6 +324,7 @@ pub fn load_session(summary: &SessionSummary) -> Result<Session> {
                         time_ms,
                         turn: data.get("turn").and_then(Value::as_u64),
                         step: data.get("step").and_then(Value::as_u64),
+                        usage_tokens: usage_total,
                         blocks,
                     });
                 }
@@ -318,6 +345,7 @@ pub fn load_session(summary: &SessionSummary) -> Result<Session> {
                         time_ms,
                         turn: data.get("turn").and_then(Value::as_u64),
                         step: data.get("step").and_then(Value::as_u64),
+                        usage_tokens: None,
                         blocks: vec![MessageBlock::ToolResult {
                             name: tool_names.get(&call_id).cloned(),
                             call_id,
@@ -328,6 +356,17 @@ pub fn load_session(summary: &SessionSummary) -> Result<Session> {
             }
             _ => {}
         }
+    }
+
+    session.turns = session.turns.max(session.last_turn);
+    if has_usage && sum_total_tokens > 0 {
+        session.total_tokens = Some(sum_total_tokens);
+    }
+    if sum_input_tokens > 0 && sum_cache_read > 0 {
+        let pct = ((sum_cache_read as f64 / sum_input_tokens as f64) * 100.0)
+            .clamp(0.0, 100.0)
+            .round() as u8;
+        session.cache_hit_pct = Some(pct);
     }
 
     Ok(session)
@@ -838,6 +877,36 @@ fn encode_workspace_dir(path: &Path) -> String {
     }
     out.push_str("--");
     out
+}
+
+fn extract_usage(usage: Option<&Value>) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let Some(u) = usage.filter(|v| v.is_object()) else {
+        return (None, None, None);
+    };
+    let read_u64 = |keys: &[&str]| {
+        keys.iter()
+            .find_map(|k| u.get(*k).and_then(Value::as_u64))
+    };
+    let input = read_u64(&["inputTokens", "promptTokens", "input_tokens", "prompt_tokens"]);
+    let output = read_u64(&[
+        "outputTokens",
+        "completionTokens",
+        "output_tokens",
+        "completion_tokens",
+    ]);
+    let cache = read_u64(&[
+        "cacheReadTokens",
+        "cachedTokens",
+        "cache_read_input_tokens",
+        "prompt_cache_hit_tokens",
+    ]);
+    let total = read_u64(&["totalTokens", "total_tokens"]).or_else(|| match (input, output) {
+        (Some(i), Some(o)) => Some(i.saturating_add(o)),
+        (Some(i), None) => Some(i),
+        (None, Some(o)) => Some(o),
+        (None, None) => None,
+    });
+    (total, input, cache)
 }
 
 fn now_ms() -> i64 {
