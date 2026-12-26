@@ -15,32 +15,40 @@ use eframe::egui::{
     Stroke, StrokeKind, TextFormat, TextStyle, ViewportCommand, pos2, text::LayoutJob, vec2,
 };
 
-// Палитра, откалиброванная по видео оригинального Electron/Web DSH
-const BG: Color32 = Color32::from_rgb(24, 24, 26);
-const SIDEBAR: Color32 = Color32::from_rgb(21, 21, 23);
-const BORDER: Color32 = Color32::from_rgb(38, 39, 43);
-const COMPOSER: Color32 = Color32::from_rgb(40, 41, 45);
-const COMPOSER_BORDER: Color32 = Color32::from_rgb(54, 56, 62);
-const NEW_SESSION_BG: Color32 = Color32::from_rgb(63, 66, 72);
-const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(76, 80, 88);
-const ROW_ACTIVE: Color32 = Color32::from_rgb(44, 46, 53);
-const ROW_HOVER: Color32 = Color32::from_rgb(31, 32, 37);
-const CARD_USER: Color32 = Color32::from_rgb(40, 42, 47);
-const CARD_ENV: Color32 = Color32::from_rgb(31, 32, 36);
-const CODE_BG: Color32 = Color32::from_rgb(46, 48, 55);
-const ACCENT: Color32 = Color32::from_rgb(96, 148, 236);
-const FOLDER_ACTIVE: Color32 = Color32::from_rgb(92, 144, 224);
-const MUTED: Color32 = Color32::from_rgb(148, 152, 162);
-const TEXT_DIM: Color32 = Color32::from_rgb(206, 210, 218);
-const TEXT: Color32 = Color32::from_rgb(236, 238, 242);
+// Тёплая нейтрально-графитовая палитра, откалиброванная по оригинальному DSH
+// Сайдбар слегка светлее основной области, как в оригинале
+const BG: Color32 = Color32::from_rgb(21, 21, 20);
+const SIDEBAR: Color32 = Color32::from_rgb(28, 28, 27);
+const BORDER: Color32 = Color32::from_rgb(42, 42, 40);
+const COMPOSER: Color32 = Color32::from_rgb(38, 38, 37);
+const COMPOSER_BORDER: Color32 = Color32::from_rgb(56, 56, 54);
+const NEW_SESSION_BG: Color32 = Color32::from_rgb(48, 48, 47);
+const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(58, 58, 56);
+const NEW_SESSION_BORDER: Color32 = Color32::from_rgb(74, 74, 71);
+const ROW_ACTIVE: Color32 = Color32::from_rgb(45, 45, 43);
+const ROW_HOVER: Color32 = Color32::from_rgb(39, 39, 37);
+const ROW_BORDER: Color32 = Color32::from_rgb(62, 62, 59);
+const PILL_BG: Color32 = Color32::from_rgb(46, 46, 45);
+const PILL_BORDER: Color32 = Color32::from_rgb(64, 64, 61);
+const CARD_USER: Color32 = Color32::from_rgb(40, 40, 39);
+const CARD_ENV: Color32 = Color32::from_rgb(31, 31, 30);
+const CODE_BG: Color32 = Color32::from_rgb(46, 46, 45);
+const ACCENT: Color32 = Color32::from_rgb(96, 152, 238);
+const FOLDER_ACTIVE: Color32 = Color32::from_rgb(96, 156, 240);
+const BADGE_BG: Color32 = Color32::from_rgb(35, 48, 72);
+const BADGE_BORDER: Color32 = Color32::from_rgb(54, 74, 112);
+const BADGE_TEXT: Color32 = Color32::from_rgb(138, 178, 255);
+const MUTED: Color32 = Color32::from_rgb(152, 152, 148);
+const TEXT_DIM: Color32 = Color32::from_rgb(212, 212, 209);
+const TEXT: Color32 = Color32::from_rgb(236, 236, 234);
 
-// Геометрия и типографика: ширина колонки чата и композера совпадает 1:1
-const SIDEBAR_WIDTH: f32 = 276.0;
-const TOP_BAR_HEIGHT: f32 = 38.0;
-const COMPOSER_WIDTH: f32 = 700.0;
-const MESSAGE_COL_WIDTH: f32 = 700.0;
-const BODY_SIZE: f32 = 14.5;
-const BODY_LINE_HEIGHT: f32 = 22.0;
+// Геометрия и типографика
+const SIDEBAR_WIDTH: f32 = 278.0;
+const TOP_BAR_HEIGHT: f32 = 44.0;
+const COMPOSER_WIDTH: f32 = 680.0;
+const MESSAGE_COL_WIDTH: f32 = 680.0;
+const BODY_SIZE: f32 = 14.0;
+const BODY_LINE_HEIGHT: f32 = 21.5;
 
 fn semibold_family() -> FontFamily {
     FontFamily::Name("semibold".into())
@@ -57,25 +65,29 @@ enum ChatTab {
 }
 
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 enum Icon {
     Grid,
+    Puzzle,
     Sparkle,
     Clock,
     MoreGrid,
     Search,
-    Sort,
+    Sliders,
     Plus,
-    PlusCircle,
+    NewChat,
     Folder,
-    FolderFilled,
     FolderPlus,
     ChevronDown,
     ChevronRight,
-    Sliders,
-    Doc,
+    ModeAgent,
+    DocPpt,
+    DocWord,
+    DocExcel,
     Settings,
+    Wrench,
+    Smartphone,
     SidebarPanel,
-    CollapseLeft,
     HeroBubble,
     ArrowUp,
     Stop,
@@ -94,7 +106,7 @@ enum Icon {
 fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let c = rect.center();
     let s = rect.width().min(rect.height()) * 0.5;
-    let stroke = Stroke::new(1.45, color);
+    let stroke = Stroke::new(1.4, color);
     let thin = Stroke::new(1.25, color);
 
     match icon {
@@ -110,15 +122,39 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                     painter.rect_stroke(
                         Rect::from_min_size(min, vec2(box_s, box_s)),
                         1.8,
-                        stroke,
+                        thin,
                         StrokeKind::Inside,
                     );
                 }
             }
         }
+        Icon::Puzzle => {
+            // Контур пазла для «Плагины»
+            let left = c.x - s * 0.62;
+            let right = c.x + s * 0.42;
+            let top = c.y - s * 0.42;
+            let bottom = c.y + s * 0.62;
+            let pts = vec![
+                pos2(left, top),
+                pos2(c.x - s * 0.24, top),
+                pos2(c.x - s * 0.24, top - s * 0.24),
+                pos2(c.x - s * 0.1, top - s * 0.34),
+                pos2(c.x + s * 0.06, top - s * 0.24),
+                pos2(c.x + s * 0.06, top),
+                pos2(right, top),
+                pos2(right, c.y - s * 0.08),
+                pos2(right + s * 0.24, c.y - s * 0.08),
+                pos2(right + s * 0.34, c.y + s * 0.08),
+                pos2(right + s * 0.24, c.y + s * 0.24),
+                pos2(right, c.y + s * 0.24),
+                pos2(right, bottom),
+                pos2(left, bottom),
+            ];
+            painter.add(egui::Shape::closed_line(pts, thin));
+        }
         Icon::Sparkle => {
-            let r_out = s * 0.86;
-            let r_in = s * 0.25;
+            let r_out = s * 0.84;
+            let r_in = s * 0.24;
             let pts = vec![
                 pos2(c.x, c.y - r_out),
                 pos2(c.x + r_in, c.y - r_in),
@@ -129,83 +165,121 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                 pos2(c.x - r_out, c.y),
                 pos2(c.x - r_in, c.y - r_in),
             ];
-            painter.add(egui::Shape::closed_line(pts, stroke));
+            painter.add(egui::Shape::closed_line(pts, thin));
         }
         Icon::Clock => {
-            painter.circle_stroke(c, s * 0.78, stroke);
-            painter.line_segment([c, pos2(c.x, c.y - s * 0.44)], stroke);
-            painter.line_segment([c, pos2(c.x + s * 0.34, c.y + s * 0.18)], stroke);
+            painter.circle_stroke(c, s * 0.78, thin);
+            painter.line_segment([c, pos2(c.x, c.y - s * 0.44)], thin);
+            painter.line_segment([c, pos2(c.x + s * 0.32, c.y + s * 0.16)], thin);
         }
         Icon::MoreGrid => {
-            let r = 1.6;
-            let d = s * 0.44;
-            for dx in [-d, d] {
-                for dy in [-d, d] {
-                    painter.circle_filled(pos2(c.x + dx, c.y + dy), r, color);
-                }
+            // 3 контурных квадратика + плюсик внизу справа (как в оригинале у «Ещё»)
+            let gap = s * 0.14;
+            let box_s = s * 0.62;
+            for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0)] {
+                let min = pos2(
+                    c.x + if dx < 0.0 { -gap - box_s } else { gap },
+                    c.y + if dy < 0.0 { -gap - box_s } else { gap },
+                );
+                painter.rect_stroke(
+                    Rect::from_min_size(min, vec2(box_s, box_s)),
+                    1.6,
+                    thin,
+                    StrokeKind::Inside,
+                );
             }
+            let pc = pos2(c.x + gap + box_s * 0.5, c.y + gap + box_s * 0.5);
+            let pr = box_s * 0.44;
+            painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], thin);
+            painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], thin);
         }
         Icon::Search => {
             let center = pos2(c.x - s * 0.12, c.y - s * 0.12);
-            let r = s * 0.54;
-            painter.circle_stroke(center, r, stroke);
+            let r = s * 0.56;
+            painter.circle_stroke(center, r, thin);
             painter.line_segment(
                 [
                     pos2(center.x + r * 0.7, center.y + r * 0.7),
-                    pos2(c.x + s * 0.78, c.y + s * 0.78),
+                    pos2(c.x + s * 0.8, c.y + s * 0.8),
                 ],
-                stroke,
+                thin,
             );
         }
-        Icon::Sort => {
-            for (i, w) in [0.78, 0.54, 0.32].iter().enumerate() {
-                let y = c.y + (i as f32 - 1.0) * s * 0.44;
-                painter.line_segment(
-                    [pos2(c.x - s * 0.75, y), pos2(c.x - s * 0.75 + s * 1.5 * w, y)],
-                    stroke,
-                );
+        Icon::Sliders => {
+            for (i, knob_x) in [-0.24_f32, 0.28].iter().enumerate() {
+                let y = c.y + if i == 0 { -s * 0.34 } else { s * 0.34 };
+                painter.line_segment([pos2(c.x - s * 0.78, y), pos2(c.x + s * 0.78, y)], thin);
+                painter.circle_filled(pos2(c.x + s * knob_x, y), 2.1, color);
             }
         }
         Icon::Plus => {
-            let r = s * 0.65;
+            let r = s * 0.62;
             painter.line_segment([pos2(c.x - r, c.y), pos2(c.x + r, c.y)], stroke);
             painter.line_segment([pos2(c.x, c.y - r), pos2(c.x, c.y + r)], stroke);
         }
-        Icon::PlusCircle => {
-            painter.circle_stroke(c, s * 0.8, stroke);
-            let r = s * 0.4;
-            painter.line_segment([pos2(c.x - r, c.y), pos2(c.x + r, c.y)], stroke);
-            painter.line_segment([pos2(c.x, c.y - r), pos2(c.x, c.y + r)], stroke);
+        Icon::NewChat => {
+            // Облачко чата с плюсиком внутри для кнопки «Новая сессия»
+            let r = Rect::from_center_size(pos2(c.x, c.y - s * 0.04), vec2(s * 1.56, s * 1.24));
+            let pts = vec![
+                pos2(r.left() + s * 0.22, r.top()),
+                pos2(r.right() - s * 0.22, r.top()),
+                pos2(r.right(), r.top() + s * 0.22),
+                pos2(r.right(), r.bottom() - s * 0.22),
+                pos2(r.right() - s * 0.22, r.bottom()),
+                pos2(r.left() + s * 0.44, r.bottom()),
+                pos2(r.left() + s * 0.06, r.bottom() + s * 0.22),
+                pos2(r.left() + s * 0.14, r.bottom() - s * 0.04),
+                pos2(r.left(), r.bottom() - s * 0.2),
+                pos2(r.left(), r.top() + s * 0.22),
+            ];
+            painter.add(egui::Shape::closed_line(pts, thin));
+            let pr = s * 0.3;
+            let pc = r.center();
+            painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], thin);
+            painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], thin);
         }
         Icon::Folder => {
+            // Мягкая контурная папка (используется и для активной синей)
             let left = c.x - s * 0.8;
             let right = c.x + s * 0.8;
             let top = c.y - s * 0.62;
             let bottom = c.y + s * 0.62;
             let pts = vec![
-                pos2(left, top),
-                pos2(c.x - s * 0.14, top),
-                pos2(c.x + s * 0.08, top + s * 0.25),
-                pos2(right, top + s * 0.25),
-                pos2(right, bottom),
-                pos2(left, bottom),
+                pos2(left, top + s * 0.12),
+                pos2(left + s * 0.12, top),
+                pos2(c.x - s * 0.16, top),
+                pos2(c.x + s * 0.06, top + s * 0.24),
+                pos2(right - s * 0.12, top + s * 0.24),
+                pos2(right, top + s * 0.36),
+                pos2(right, bottom - s * 0.12),
+                pos2(right - s * 0.12, bottom),
+                pos2(left + s * 0.12, bottom),
+                pos2(left, bottom - s * 0.12),
             ];
             painter.add(egui::Shape::closed_line(pts, thin));
         }
-        Icon::FolderFilled => {
-            let left = c.x - s * 0.82;
-            let top = c.y - s * 0.62;
-            let tab = Rect::from_min_size(pos2(left, top), vec2(s * 0.68, s * 0.34));
-            let body = Rect::from_min_size(pos2(left, top + s * 0.22), vec2(s * 1.64, s * 1.04));
-            painter.rect_filled(tab, 1.2, color);
-            painter.rect_filled(body, 1.6, color);
-        }
         Icon::FolderPlus => {
-            let r = Rect::from_center_size(c, vec2(s * 1.52, s * 1.52));
-            painter.rect_stroke(r, 3.0, thin, StrokeKind::Inside);
-            let p = s * 0.38;
-            painter.line_segment([pos2(c.x - p, c.y), pos2(c.x + p, c.y)], stroke);
-            painter.line_segment([pos2(c.x, c.y - p), pos2(c.x, c.y + p)], stroke);
+            // Папка с плюсиком в верхнем правом углу
+            let left = c.x - s * 0.82;
+            let right = c.x + s * 0.72;
+            let top = c.y - s * 0.56;
+            let bottom = c.y + s * 0.66;
+            let pts = vec![
+                pos2(left, top),
+                pos2(c.x - s * 0.18, top),
+                pos2(c.x + s * 0.04, top + s * 0.22),
+                pos2(c.x + s * 0.26, top + s * 0.22),
+            ];
+            painter.line_segment([pts[0], pts[1]], thin);
+            painter.line_segment([pts[1], pts[2]], thin);
+            painter.line_segment([pts[2], pts[3]], thin);
+            painter.line_segment([pts[0], pos2(left, bottom)], thin);
+            painter.line_segment([pos2(left, bottom), pos2(right, bottom)], thin);
+            painter.line_segment([pos2(right, bottom), pos2(right, c.y + s * 0.08)], thin);
+            let pc = pos2(c.x + s * 0.58, c.y - s * 0.36);
+            let pr = s * 0.3;
+            painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], stroke);
+            painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], stroke);
         }
         Icon::ChevronDown => {
             let w = s * 0.44;
@@ -219,68 +293,125 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([pos2(c.x - w, c.y - h), pos2(c.x + w, c.y)], thin);
             painter.line_segment([pos2(c.x + w, c.y), pos2(c.x - w, c.y + h)], thin);
         }
-        Icon::Sliders => {
-            for (i, knob_x) in [-0.26_f32, 0.3].iter().enumerate() {
-                let y = c.y + if i == 0 { -s * 0.32 } else { s * 0.32 };
-                painter.line_segment([pos2(c.x - s * 0.75, y), pos2(c.x + s * 0.75, y)], thin);
-                painter.circle_filled(pos2(c.x + s * knob_x, y), 2.1, color);
-            }
+        Icon::ModeAgent => {
+            // Контурная иконка режима агента для «Стандартный режим»
+            let head = Rect::from_center_size(pos2(c.x, c.y + s * 0.08), vec2(s * 1.32, s * 1.06));
+            painter.rect_stroke(head, 3.2, thin, StrokeKind::Inside);
+            painter.line_segment(
+                [pos2(c.x, head.top()), pos2(c.x, head.top() - s * 0.32)],
+                thin,
+            );
+            painter.circle_filled(pos2(c.x, head.top() - s * 0.38), 1.3, color);
+            painter.circle_filled(pos2(c.x - s * 0.26, head.center().y), 1.2, color);
+            painter.circle_filled(pos2(c.x + s * 0.26, head.center().y), 1.2, color);
         }
-        Icon::Doc => {
-            // Тонкий аккуратный лист документа без массивной шапки
+        Icon::DocPpt => {
+            // Экран презентации на подставке
+            let screen = Rect::from_center_size(pos2(c.x, c.y - s * 0.14), vec2(s * 1.48, s * 1.02));
+            painter.rect_stroke(screen, 1.8, thin, StrokeKind::Inside);
+            painter.line_segment(
+                [pos2(screen.left() - s * 0.12, screen.top()), pos2(screen.right() + s * 0.12, screen.top())],
+                stroke,
+            );
+            painter.line_segment(
+                [pos2(c.x, screen.bottom()), pos2(c.x, c.y + s * 0.68)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x, c.y + s * 0.56), pos2(c.x - s * 0.34, c.y + s * 0.78)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x, c.y + s * 0.56), pos2(c.x + s * 0.34, c.y + s * 0.78)],
+                thin,
+            );
+        }
+        Icon::DocWord => {
+            // Лист документа с текстом
             let r = Rect::from_center_size(c, vec2(s * 1.24, s * 1.54));
             painter.rect_stroke(r, 2.0, thin, StrokeKind::Inside);
-            for (dy, right_inset) in [(-0.3, 2.8), (0.04, 2.8), (0.38, 4.5)] {
+            for (dy, right_inset) in [(-0.3, 2.6), (0.04, 2.6), (0.38, 4.4)] {
                 painter.line_segment(
                     [
-                        pos2(r.left() + 2.8, c.y + s * dy),
+                        pos2(r.left() + 2.6, c.y + s * dy),
                         pos2(r.right() - right_inset, c.y + s * dy),
                     ],
                     thin,
                 );
             }
         }
+        Icon::DocExcel => {
+            // Таблица / сетка
+            let r = Rect::from_center_size(c, vec2(s * 1.44, s * 1.32));
+            painter.rect_stroke(r, 2.0, thin, StrokeKind::Inside);
+            let split_x = r.left() + r.width() * 0.42;
+            painter.line_segment([pos2(split_x, r.top()), pos2(split_x, r.bottom())], thin);
+            let y1 = r.top() + r.height() * 0.35;
+            let y2 = r.top() + r.height() * 0.68;
+            painter.line_segment([pos2(r.left(), y1), pos2(r.right(), y1)], thin);
+            painter.line_segment([pos2(r.left(), y2), pos2(r.right(), y2)], thin);
+        }
         Icon::Settings => {
             painter.circle_stroke(c, s * 0.36, stroke);
             for i in 0..8 {
                 let a = (i as f32) * std::f32::consts::FRAC_PI_4;
                 let dir = vec2(a.cos(), a.sin());
-                painter.line_segment([c + dir * (s * 0.52), c + dir * (s * 0.84)], stroke);
+                painter.line_segment([c + dir * (s * 0.5), c + dir * (s * 0.82)], stroke);
             }
         }
+        Icon::Wrench => {
+            // Гаечный ключ для футера сайдбара
+            painter.line_segment(
+                [pos2(c.x - s * 0.62, c.y + s * 0.62), pos2(c.x + s * 0.22, c.y - s * 0.22)],
+                stroke,
+            );
+            let head = pos2(c.x + s * 0.34, c.y - s * 0.34);
+            painter.circle_stroke(head, s * 0.4, thin);
+            painter.circle_filled(pos2(c.x + s * 0.6, c.y - s * 0.6), s * 0.22, SIDEBAR);
+        }
+        Icon::Smartphone => {
+            // Иконка смартфона для футера сайдбара
+            let r = Rect::from_center_size(c, vec2(s * 1.06, s * 1.56));
+            painter.rect_stroke(r, 2.4, thin, StrokeKind::Inside);
+            painter.circle_filled(pos2(c.x, r.bottom() - s * 0.24), 1.05, color);
+        }
         Icon::SidebarPanel => {
-            let r = Rect::from_center_size(c, vec2(s * 1.66, s * 1.38));
-            painter.rect_stroke(r, 2.4, stroke, StrokeKind::Inside);
+            let r = Rect::from_center_size(c, vec2(s * 1.66, s * 1.44));
+            painter.rect_stroke(r, 2.6, thin, StrokeKind::Inside);
             let split_x = r.left() + r.width() * 0.36;
             painter.line_segment([pos2(split_x, r.top()), pos2(split_x, r.bottom())], thin);
         }
-        Icon::CollapseLeft => {
-            let w = s * 0.36;
-            let h = s * 0.46;
-            for offset in [-s * 0.24, s * 0.22] {
-                painter.line_segment(
-                    [pos2(c.x + offset + w, c.y - h), pos2(c.x + offset, c.y)],
-                    thin,
-                );
-                painter.line_segment(
-                    [pos2(c.x + offset, c.y), pos2(c.x + offset + w, c.y + h)],
-                    thin,
-                );
-            }
-        }
         Icon::HeroBubble => {
-            let r = s * 0.72;
-            let rect = Rect::from_center_size(pos2(c.x + r * 0.1, c.y), vec2(r * 2.0, r * 1.4));
-            let st = Stroke::new(2.0, color);
-            painter.rect_stroke(rect, r * 0.68, st, StrokeKind::Inside);
-            painter.circle_filled(pos2(rect.center().x + r * 0.42, c.y - r * 0.08), 2.0, color);
+            // Закрашенный белый кит (силуэт логотипа оригинального DSH)
+            let body = Rect::from_center_size(pos2(c.x + s * 0.14, c.y + s * 0.04), vec2(s * 1.42, s * 0.98));
+            painter.rect_filled(body, s * 0.46, color);
+            // Хвостик вверх-влево
+            let tail_base = pos2(body.left() + s * 0.06, body.center().y + s * 0.06);
+            let tail_mid = pos2(c.x - s * 0.68, c.y - s * 0.12);
+            let tail_st = Stroke::new(s * 0.24, color);
+            painter.line_segment([tail_base, tail_mid], tail_st);
+            painter.circle_filled(tail_mid, s * 0.13, color);
             painter.line_segment(
-                [pos2(rect.left() - r * 0.34, c.y - r * 0.3), pos2(rect.left(), c.y)],
-                st,
+                [tail_mid, pos2(c.x - s * 0.86, c.y - s * 0.42)],
+                Stroke::new(s * 0.16, color),
+            );
+            painter.circle_filled(pos2(c.x - s * 0.86, c.y - s * 0.42), s * 0.09, color);
+            painter.line_segment(
+                [tail_mid, pos2(c.x - s * 0.56, c.y - s * 0.46)],
+                Stroke::new(s * 0.14, color),
+            );
+            painter.circle_filled(pos2(c.x - s * 0.56, c.y - s * 0.46), s * 0.08, color);
+            // Тёмный вырез глаза и улыбки справа
+            let eye = pos2(body.right() - s * 0.4, body.center().y - s * 0.12);
+            painter.circle_filled(eye, s * 0.1, BG);
+            let cut = Stroke::new(s * 0.11, BG);
+            painter.line_segment(
+                [pos2(body.center().x - s * 0.04, body.center().y + s * 0.14), pos2(body.right() - s * 0.22, body.center().y + s * 0.24)],
+                cut,
             );
             painter.line_segment(
-                [pos2(rect.left() - r * 0.34, c.y + r * 0.3), pos2(rect.left(), c.y)],
-                st,
+                [pos2(body.right() - s * 0.22, body.center().y + s * 0.24), pos2(body.right() - s * 0.02, body.center().y + s * 0.08)],
+                cut,
             );
         }
         Icon::ArrowUp => {
@@ -318,6 +449,15 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                 pos2(c.x - s * 0.66, c.y - s * 0.48),
             ];
             painter.add(egui::Shape::closed_line(pts, thin));
+            // Небольшая галочка внутри щита
+            painter.line_segment(
+                [pos2(c.x - s * 0.24, c.y + s * 0.02), pos2(c.x - s * 0.04, c.y + s * 0.24)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(c.x - s * 0.04, c.y + s * 0.24), pos2(c.x + s * 0.28, c.y - s * 0.16)],
+                thin,
+            );
         }
         Icon::MenuLines => {
             for dy in [-0.42, 0.0, 0.42] {
@@ -399,25 +539,43 @@ fn draw_icon(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) {
     paint_icon(ui.painter(), rect, icon, color);
 }
 
-fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) -> egui::Response {
-    let font = FontId::proportional(13.0);
-    let text_size = ui
+fn draw_model_chip(
+    ui: &mut egui::Ui,
+    model_name: &str,
+    effort_label: &str,
+    show_badge: bool,
+) -> egui::Response {
+    let font = FontId::proportional(12.5);
+    let model_size = ui
         .painter()
-        .layout_no_wrap(label.to_string(), font.clone(), TEXT_DIM)
+        .layout_no_wrap(model_name.to_string(), font.clone(), TEXT)
         .size();
-    let badge_w = if show_badge { 17.0 + 6.0 } else { 0.0 };
-    let chevron_w = 11.0;
-    let gap = 6.0;
-    let pad_x = 6.0;
-    let total_w = badge_w + text_size.x + gap + chevron_w + pad_x * 2.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(total_w, 26.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 6.0, Color32::from_rgb(52, 54, 61));
-    }
-    let text_color = if resp.hovered() { TEXT } else { TEXT_DIM };
+    let effort_size = ui
+        .painter()
+        .layout_no_wrap(effort_label.to_string(), font.clone(), MUTED)
+        .size();
+    let badge_w = if show_badge { 16.0 + 6.0 } else { 0.0 };
+    let mid_gap = 6.0;
+    let chevron_w = 10.5;
+    let chev_gap = 6.0;
+    let pad_x = 10.0;
+    let total_w = badge_w + model_size.x + mid_gap + effort_size.x + chev_gap + chevron_w + pad_x * 2.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(total_w, 27.0), Sense::click());
+    // В оригинале селектор модели — аккуратная пилюля с тонкой рамкой
+    ui.painter().rect(
+        rect,
+        9.0,
+        if resp.hovered() {
+            Color32::from_rgb(54, 54, 52)
+        } else {
+            PILL_BG
+        },
+        Stroke::new(1.0, PILL_BORDER),
+        StrokeKind::Inside,
+    );
     let mut x = rect.left() + pad_x;
     if show_badge {
-        let badge_rect = Rect::from_center_size(pos2(x + 8.5, rect.center().y), vec2(16.0, 14.0));
+        let badge_rect = Rect::from_center_size(pos2(x + 8.0, rect.center().y), vec2(16.0, 14.0));
         ui.painter()
             .rect_filled(badge_rect, 4.0, Color32::from_rgb(68, 118, 224));
         let d_galley = ui.painter().layout_no_wrap(
@@ -435,30 +593,37 @@ fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) -> egui::Re
         );
         x += badge_w;
     }
-    let galley = ui.painter().layout_no_wrap(label.to_string(), font, text_color);
-    let text_w = galley.size().x;
-    ui.painter().galley(
-        pos2(x, rect.center().y - galley.size().y * 0.5),
-        galley,
-        text_color,
-    );
-    x += text_w + gap;
+    let model_color = if resp.hovered() { Color32::WHITE } else { TEXT_DIM };
+    let mg = ui
+        .painter()
+        .layout_no_wrap(model_name.to_string(), font.clone(), model_color);
+    let mw = mg.size().x;
+    ui.painter()
+        .galley(pos2(x, rect.center().y - mg.size().y * 0.5), mg, model_color);
+    x += mw + mid_gap;
+    let eg = ui
+        .painter()
+        .layout_no_wrap(effort_label.to_string(), font, MUTED);
+    let ew = eg.size().x;
+    ui.painter()
+        .galley(pos2(x, rect.center().y - eg.size().y * 0.5), eg, MUTED);
+    x += ew + chev_gap;
     paint_icon(
         ui.painter(),
-        Rect::from_center_size(pos2(x + chevron_w * 0.5, rect.center().y + 1.0), vec2(11.0, 11.0)),
+        Rect::from_center_size(pos2(x + chevron_w * 0.5, rect.center().y + 0.5), vec2(10.5, 10.5)),
         Icon::ChevronDown,
         if resp.hovered() { TEXT } else { MUTED },
     );
     resp
 }
 
-fn draw_doc_chip(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Response {
+fn draw_doc_chip(ui: &mut egui::Ui, icon: Icon, label: &str, active: bool) -> egui::Response {
     let font = FontId::proportional(13.0);
     let text_size = ui
         .painter()
-        .layout_no_wrap(label.to_string(), font.clone(), TEXT_DIM)
+        .layout_no_wrap(label.to_string(), font.clone(), TEXT)
         .size();
-    let icon_size = 13.5;
+    let icon_size = 14.5;
     let gap = 5.0;
     let pad_x = if active { 6.0 } else { 2.0 };
     let (rect, resp) = ui.allocate_exact_size(
@@ -466,11 +631,21 @@ fn draw_doc_chip(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Response
         Sense::click(),
     );
     if active {
-        ui.painter().rect_filled(rect, 6.0, ROW_ACTIVE);
+        ui.painter().rect(
+            rect,
+            6.0,
+            ROW_ACTIVE,
+            Stroke::new(1.0, ROW_BORDER),
+            StrokeKind::Inside,
+        );
     } else if resp.hovered() {
         ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
     }
-    let color = if active || resp.hovered() { TEXT } else { TEXT_DIM };
+    let color = if active || resp.hovered() {
+        Color32::WHITE
+    } else {
+        TEXT_DIM
+    };
     let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
     paint_icon(
         ui.painter(),
@@ -478,7 +653,7 @@ fn draw_doc_chip(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Response
             pos2(rect.left() + pad_x + icon_size * 0.5, rect.center().y),
             vec2(icon_size, icon_size),
         ),
-        Icon::Doc,
+        icon,
         color,
     );
     ui.painter().galley(
@@ -528,12 +703,12 @@ fn boxed_icon_button(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) -
 }
 
 fn window_control_button(ui: &mut egui::Ui, icon: Icon, is_close: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(40.0, TOP_BAR_HEIGHT - 4.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(42.0, TOP_BAR_HEIGHT), Sense::click());
     if response.hovered() {
         let hover_bg = if is_close {
             Color32::from_rgb(196, 43, 28)
         } else {
-            Color32::from_rgb(44, 46, 52)
+            Color32::from_rgb(44, 44, 42)
         };
         ui.painter().rect_filled(rect, 0.0, hover_bg);
     }
@@ -934,8 +1109,6 @@ impl DshApp {
             (cwd, messages, session.id.clone(), preview_title)
         };
 
-        // Показываем заголовок сразу в сайдбаре и шапке, не меняя session.title до append_turn(),
-        // чтобы session.rs корректно записал событие session/title в JSONL.
         if let Some(preview_title) = derived_preview_title {
             if let Some(summary) = self.sessions.iter_mut().find(|s| s.id == session_id) {
                 summary.title = preview_title;
@@ -1029,7 +1202,7 @@ impl DshApp {
         }
         ui.add_space(10.0);
         nav_item(ui, Icon::Grid, "Workbenches", Some("Sessions"));
-        nav_item(ui, Icon::Sparkle, "Плагины", None);
+        nav_item(ui, Icon::Puzzle, "Плагины", None);
         nav_item(ui, Icon::Clock, "Задачи автоматизации", None);
         nav_item(ui, Icon::MoreGrid, "Ещё", None);
         ui.add_space(12.0);
@@ -1039,7 +1212,7 @@ impl DshApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 let _ = icon_button(ui, Icon::FolderPlus, 14.0, MUTED);
-                let _ = icon_button(ui, Icon::Sort, 13.5, MUTED);
+                let _ = icon_button(ui, Icon::Sliders, 13.5, MUTED);
                 let search_color = if self.search_open { ACCENT } else { MUTED };
                 if icon_button(ui, Icon::Search, 13.5, search_color).clicked() {
                     self.search_open = !self.search_open;
@@ -1158,13 +1331,8 @@ impl DshApp {
                     ui.label(RichText::new("Настройки").size(13.5).color(TEXT_DIM));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        if icon_button(ui, Icon::CollapseLeft, 14.0, MUTED).clicked() {
-                            self.show_sidebar = false;
-                        }
-                        let search_color = if self.search_open { ACCENT } else { MUTED };
-                        if icon_button(ui, Icon::Search, 14.0, search_color).clicked() {
-                            self.search_open = !self.search_open;
-                        }
+                        let _ = icon_button(ui, Icon::Smartphone, 14.5, MUTED);
+                        let _ = icon_button(ui, Icon::Wrench, 14.5, MUTED);
                     });
                 },
             );
@@ -1576,15 +1744,19 @@ impl DshApp {
                 draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
                 ui.add_space(12.0);
-                draw_icon(ui, Icon::Sliders, 14.5, TEXT_DIM);
+                draw_icon(ui, Icon::ModeAgent, 14.5, TEXT_DIM);
                 ui.label(RichText::new("Стандартный режим").size(13.0).color(TEXT_DIM));
                 draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 12.0;
-                    for label in ["Excel", "Word", "PPT"] {
+                    for (icon, label) in [
+                        (Icon::DocExcel, "Excel"),
+                        (Icon::DocWord, "Word"),
+                        (Icon::DocPpt, "PPT"),
+                    ] {
                         let active = self.selected_doc_modes.contains(label);
-                        if draw_doc_chip(ui, label, active).clicked() {
+                        if draw_doc_chip(ui, icon, label, active).clicked() {
                             toggled_doc = Some(label);
                         }
                     }
@@ -1637,7 +1809,7 @@ impl DshApp {
                 egui::Frame::new()
                     .fill(COMPOSER)
                     .stroke(Stroke::new(1.0, COMPOSER_BORDER))
-                    .corner_radius(16.0)
+                    .corner_radius(18.0)
                     .inner_margin(egui::Margin::symmetric(16, 13))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -1647,7 +1819,7 @@ impl DshApp {
                                 .frame(egui::Frame::NONE)
                                 .hint_text(hint)
                                 .font(FontId::proportional(BODY_SIZE))
-                                .desired_rows(3)
+                                .desired_rows(2)
                                 .desired_width(f32::INFINITY),
                         );
                         ui.add_space(10.0);
@@ -1704,12 +1876,12 @@ impl DshApp {
                                     let can_send = !self.composer_text.trim().is_empty();
                                     let send_fill = if can_send {
                                         if action_resp.hovered() {
-                                            Color32::from_rgb(94, 122, 255)
+                                            Color32::from_rgb(116, 170, 250)
                                         } else {
-                                            Color32::from_rgb(77, 107, 254)
+                                            ACCENT
                                         }
                                     } else {
-                                        Color32::from_rgb(74, 88, 112)
+                                        Color32::from_rgb(68, 86, 118)
                                     };
                                     ui.painter().rect_filled(action_rect, 16.0, send_fill);
                                     paint_icon(
@@ -1730,14 +1902,24 @@ impl DshApp {
                                     }
                                 }
                                 ui.add_space(4.0);
-                                let model = self
+                                let (model_name, effort_label) = self
                                     .llm_config
                                     .as_ref()
-                                    .map(|c| model_display_name(c, self.selected_reasoning.as_deref()))
-                                    .unwrap_or_else(|| "Модель не найдена".to_string());
+                                    .map(|c| {
+                                        (
+                                            model_base_name(c),
+                                            reasoning_display_label(
+                                                self.selected_reasoning.as_deref(),
+                                            ),
+                                        )
+                                    })
+                                    .unwrap_or_else(|| {
+                                        ("Модель не найдена".to_string(), String::new())
+                                    });
                                 let model_resp = draw_model_chip(
                                     ui,
-                                    &model,
+                                    &model_name,
+                                    &effort_label,
                                     in_chat && self.llm_config.is_some(),
                                 );
                                 if self.llm_config.is_some() && model_resp.clicked() {
@@ -2049,19 +2231,25 @@ fn configure_style(ctx: &egui::Context) {
 }
 
 fn new_session_button(ui: &mut egui::Ui) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
     let fill = if response.hovered() {
         NEW_SESSION_HOVER
     } else {
         NEW_SESSION_BG
     };
-    ui.painter().rect_filled(rect, 8.0, fill);
+    ui.painter().rect(
+        rect,
+        10.0,
+        fill,
+        Stroke::new(1.0, NEW_SESSION_BORDER),
+        StrokeKind::Inside,
+    );
     let galley = ui.painter().layout_no_wrap(
         "Новая сессия".to_string(),
         FontId::new(13.5, semibold_family()),
-        TEXT,
+        TEXT_DIM,
     );
-    let icon_size = 15.0;
+    let icon_size = 16.0;
     let total_w = icon_size + 8.0 + galley.size().x;
     let start_x = rect.center().x - total_w / 2.0;
     paint_icon(
@@ -2070,8 +2258,8 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
             pos2(start_x + icon_size / 2.0, rect.center().y),
             vec2(icon_size, icon_size),
         ),
-        Icon::PlusCircle,
-        TEXT,
+        Icon::NewChat,
+        TEXT_DIM,
     );
     ui.painter().galley(
         pos2(
@@ -2079,13 +2267,13 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,
-        TEXT,
+        TEXT_DIM,
     );
     response.clicked()
 }
 
 fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
     if response.hovered() {
         ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
     }
@@ -2094,12 +2282,13 @@ fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
     } else {
         TEXT_DIM
     };
-    let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.0, 15.0));
-    if accented {
-        paint_icon(ui.painter(), icon_rect, Icon::FolderFilled, FOLDER_ACTIVE);
-    } else {
-        paint_icon(ui.painter(), icon_rect, Icon::Folder, MUTED);
-    }
+    let icon_rect = Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.5, 15.5));
+    paint_icon(
+        ui.painter(),
+        icon_rect,
+        Icon::Folder,
+        if accented { FOLDER_ACTIVE } else { MUTED },
+    );
     let font = FontId::proportional(13.0);
     let max_text_w = (rect.width() - 32.0).max(40.0);
     let shown = truncate_to_width(ui.painter(), title, font.clone(), max_text_w);
@@ -2113,9 +2302,15 @@ fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
 }
 
 fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, badge: Option<&str>) {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 29.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     if response.hovered() {
-        ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
+        ui.painter().rect(
+            rect,
+            7.0,
+            ROW_HOVER,
+            Stroke::new(1.0, ROW_BORDER),
+            StrokeKind::Inside,
+        );
     }
     paint_icon(
         ui.painter(),
@@ -2154,15 +2349,27 @@ fn workspace_display_title(registry: &WorkspaceRegistry, workspace: &WorkspaceIn
     }
 }
 
-fn model_display_name(config: &LlmConfig, reasoning: Option<&str>) -> String {
-    let model = match config.model.as_str() {
+fn model_base_name(config: &LlmConfig) -> String {
+    match config.model.as_str() {
         "deepseek-v4.1-flash-1214-uncensored" => "DeepSeek V4.1 Flash 1214".to_string(),
         other => other.to_string(),
-    };
-    match reasoning {
-        Some(effort) if !effort.is_empty() => format!("{model} {}", capitalize(effort)),
-        _ => format!("{model} по умолчанию"),
     }
+}
+
+fn reasoning_display_label(reasoning: Option<&str>) -> String {
+    match reasoning {
+        Some(effort) if !effort.is_empty() => capitalize(effort),
+        _ => "По умолчанию".to_string(),
+    }
+}
+
+#[allow(dead_code)]
+fn model_display_name(config: &LlmConfig, reasoning: Option<&str>) -> String {
+    format!(
+        "{} {}",
+        model_base_name(config),
+        reasoning_display_label(reasoning)
+    )
 }
 
 fn capitalize(text: &str) -> String {
@@ -2184,14 +2391,15 @@ fn derive_preview_title(text: &str) -> String {
 
 fn preview_badge(ui: &mut egui::Ui) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(43, 45, 52))
-        .corner_radius(6.0)
-        .inner_margin(egui::Margin::symmetric(7, 1))
+        .fill(BADGE_BG)
+        .stroke(Stroke::new(1.0, BADGE_BORDER))
+        .corner_radius(11.0)
+        .inner_margin(egui::Margin::symmetric(9, 3))
         .show(ui, |ui| {
             ui.label(
-                RichText::new("предварительный просмотр")
-                    .size(11.0)
-                    .color(Color32::from_rgb(178, 182, 192)),
+                RichText::new("Предварительный просмотр")
+                    .size(11.5)
+                    .color(BADGE_TEXT),
             );
         });
 }
@@ -2210,7 +2418,7 @@ fn session_matches(summary: &SessionSummary, query: &str) -> bool {
 
 fn session_row(ui: &mut egui::Ui, summary: &SessionSummary, selected: bool) -> bool {
     let age = format_short_age(summary.updated_at_ms);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     if selected {
         ui.painter().rect_filled(rect, 7.0, ROW_ACTIVE);
     } else if response.hovered() {
@@ -3126,7 +3334,7 @@ fn format_short_age(time_ms: i64) -> String {
     if diff_sec < 60 {
         "now".to_string()
     } else if diff_sec < 3600 {
-        format!("{}m", diff_sec / 60)
+        format!("{}мин", diff_sec / 60)
     } else if diff_sec < 86_400 {
         format!("{}h", diff_sec / 3600)
     } else if diff_sec < 86_400 * 30 {
