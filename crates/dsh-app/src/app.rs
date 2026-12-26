@@ -20,8 +20,8 @@ const SIDEBAR: Color32 = Color32::from_rgb(18, 18, 20);
 const BORDER: Color32 = Color32::from_rgb(35, 35, 39);
 const COMPOSER: Color32 = Color32::from_rgb(40, 41, 45);
 const COMPOSER_BORDER: Color32 = Color32::from_rgb(52, 54, 60);
-const NEW_SESSION_BG: Color32 = Color32::from_rgb(70, 73, 81);
-const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(84, 88, 97);
+const NEW_SESSION_BG: Color32 = Color32::from_rgb(66, 69, 75);
+const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(78, 82, 90);
 const ROW_ACTIVE: Color32 = Color32::from_rgb(43, 45, 52);
 const ROW_HOVER: Color32 = Color32::from_rgb(30, 31, 36);
 const CARD_USER: Color32 = Color32::from_rgb(36, 38, 43);
@@ -180,12 +180,12 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.add(egui::Shape::closed_line(pts, stroke));
         }
         Icon::FolderFilled => {
-            let left = c.x - s * 0.82;
-            let top = c.y - s * 0.62;
-            let tab = Rect::from_min_size(pos2(left, top), vec2(s * 0.78, s * 0.45));
-            let body = Rect::from_min_size(pos2(left, top + s * 0.24), vec2(s * 1.64, s * 1.0));
-            painter.rect_filled(tab, 2.0, color);
-            painter.rect_filled(body, 2.5, color);
+            let left = c.x - s * 0.84;
+            let top = c.y - s * 0.66;
+            let tab = Rect::from_min_size(pos2(left, top), vec2(s * 0.72, s * 0.38));
+            let body = Rect::from_min_size(pos2(left, top + s * 0.24), vec2(s * 1.68, s * 1.08));
+            painter.rect_filled(tab, 1.3, color);
+            painter.rect_filled(body, 1.6, color);
         }
         Icon::FolderPlus => {
             let r = Rect::from_center_size(c, vec2(s * 1.52, s * 1.52));
@@ -363,21 +363,82 @@ fn draw_icon(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) {
     paint_icon(ui.painter(), rect, icon, color);
 }
 
-fn draw_model_badge(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(vec2(17.0, 14.0), Sense::hover());
-    ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(68, 118, 224));
-    let galley = ui.painter().layout_no_wrap(
-        "D".to_string(),
-        FontId::new(9.5, semibold_family()),
-        Color32::WHITE,
+fn draw_model_chip(ui: &mut egui::Ui, label: &str, show_badge: bool) {
+    let font = FontId::proportional(13.0);
+    let text_size = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), font.clone(), TEXT_DIM)
+        .size();
+    let badge_w = if show_badge { 17.0 + 6.0 } else { 0.0 };
+    let chevron_w = 11.0;
+    let gap = 6.0;
+    let total_w = badge_w + text_size.x + gap + chevron_w;
+    let (rect, resp) = ui.allocate_exact_size(vec2(total_w, 22.0), Sense::click());
+    let text_color = if resp.hovered() { TEXT } else { TEXT_DIM };
+    let mut x = rect.left();
+    if show_badge {
+        let badge_rect = Rect::from_center_size(pos2(x + 8.5, rect.center().y), vec2(17.0, 14.0));
+        ui.painter()
+            .rect_filled(badge_rect, 4.0, Color32::from_rgb(68, 118, 224));
+        let d_galley = ui.painter().layout_no_wrap(
+            "D".to_string(),
+            FontId::new(9.5, semibold_family()),
+            Color32::WHITE,
+        );
+        ui.painter().galley(
+            pos2(
+                badge_rect.center().x - d_galley.size().x * 0.5,
+                badge_rect.center().y - d_galley.size().y * 0.5 - 0.5,
+            ),
+            d_galley,
+            Color32::WHITE,
+        );
+        x += badge_w;
+    }
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, text_color);
+    let text_w = galley.size().x;
+    ui.painter().galley(
+        pos2(x, rect.center().y - galley.size().y * 0.5),
+        galley,
+        text_color,
+    );
+    x += text_w + gap;
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(pos2(x + chevron_w * 0.5, rect.center().y + 1.0), vec2(11.0, 11.0)),
+        Icon::ChevronDown,
+        if resp.hovered() { TEXT } else { MUTED },
+    );
+}
+
+fn draw_doc_chip(ui: &mut egui::Ui, label: &str) {
+    let font = FontId::proportional(13.0);
+    let text_size = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), font.clone(), TEXT_DIM)
+        .size();
+    let icon_size = 14.0;
+    let gap = 5.0;
+    let (rect, resp) =
+        ui.allocate_exact_size(vec2(icon_size + gap + text_size.x, 20.0), Sense::click());
+    let color = if resp.hovered() { TEXT } else { TEXT_DIM };
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(
+            pos2(rect.left() + icon_size * 0.5, rect.center().y),
+            vec2(icon_size, icon_size),
+        ),
+        Icon::Doc,
+        color,
     );
     ui.painter().galley(
         pos2(
-            rect.center().x - galley.size().x / 2.0,
-            rect.center().y - galley.size().y / 2.0 - 0.5,
+            rect.left() + icon_size + gap,
+            rect.center().y - galley.size().y * 0.5,
         ),
         galley,
-        Color32::WHITE,
+        color,
     );
 }
 
@@ -862,7 +923,7 @@ impl DshApp {
             String::new()
         };
         let mut chosen: Option<SessionSummary> = None;
-        let scroll_height = (ui.available_height() - 42.0).max(120.0);
+        let scroll_height = (ui.available_height() - 48.0).max(120.0);
         let active_cwd = self.active_session.as_ref().map(|s| s.cwd.clone());
         egui::ScrollArea::vertical()
             .max_height(scroll_height)
@@ -947,22 +1008,27 @@ impl DshApp {
             self.select_session(summary);
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            ui.horizontal(|ui| {
-                ui.add_space(4.0);
-                draw_icon(ui, Icon::Settings, 15.5, TEXT_DIM);
-                ui.add_space(2.0);
-                ui.label(RichText::new("Настройки").size(13.5).color(TEXT_DIM));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    if icon_button(ui, Icon::CollapseLeft, 14.0, MUTED).clicked() {
-                        self.show_sidebar = false;
-                    }
-                    let search_color = if self.search_open { ACCENT } else { MUTED };
-                    if icon_button(ui, Icon::Search, 14.0, search_color).clicked() {
-                        self.search_open = !self.search_open;
-                    }
-                });
-            });
+            ui.add_space(4.0);
+            ui.allocate_ui_with_layout(
+                vec2(ui.available_width(), 28.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.add_space(4.0);
+                    draw_icon(ui, Icon::Settings, 15.5, TEXT_DIM);
+                    ui.add_space(2.0);
+                    ui.label(RichText::new("Настройки").size(13.5).color(TEXT_DIM));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        if icon_button(ui, Icon::CollapseLeft, 14.0, MUTED).clicked() {
+                            self.show_sidebar = false;
+                        }
+                        let search_color = if self.search_open { ACCENT } else { MUTED };
+                        if icon_button(ui, Icon::Search, 14.0, search_color).clicked() {
+                            self.search_open = !self.search_open;
+                        }
+                    });
+                },
+            );
         });
 
         // Тонкая вертикальная линия только справа, без рамки по внешнему периметру окна
@@ -1286,7 +1352,6 @@ impl DshApp {
     }
 
     fn settings_row(&self, ui: &mut egui::Ui, width: f32) {
-        ui.set_width(width);
         let workspace_title = self
             .active_session
             .as_ref()
@@ -1304,36 +1369,34 @@ impl DshApp {
             })
             .unwrap_or_else(|| "Рабочая область по умолчанию".to_string());
 
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 5.0;
-            draw_icon(ui, Icon::Folder, 14.5, TEXT_DIM);
-            let shown_ws = truncate_to_width(
-                ui.painter(),
-                &workspace_title,
-                FontId::proportional(13.0),
-                200.0,
-            );
-            ui.label(RichText::new(shown_ws).size(13.0).color(TEXT_DIM));
-            draw_icon(ui, Icon::ChevronDown, 11.5, MUTED);
+        ui.allocate_ui_with_layout(
+            vec2(width, 22.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                draw_icon(ui, Icon::Folder, 14.5, TEXT_DIM);
+                let shown_ws = truncate_to_width(
+                    ui.painter(),
+                    &workspace_title,
+                    FontId::proportional(13.0),
+                    230.0,
+                );
+                ui.label(RichText::new(shown_ws).size(13.0).color(TEXT_DIM));
+                draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
-            ui.add_space(12.0);
-            draw_icon(ui, Icon::Sliders, 14.5, TEXT_DIM);
-            ui.label(RichText::new("Стандартный режим").size(13.0).color(TEXT_DIM));
-            draw_icon(ui, Icon::ChevronDown, 11.5, MUTED);
+                ui.add_space(12.0);
+                draw_icon(ui, Icon::Sliders, 14.5, TEXT_DIM);
+                ui.label(RichText::new("Стандартный режим").size(13.0).color(TEXT_DIM));
+                draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
-            // ИСПРАВЛЕНО: внутренний блок переведён в left_to_right,
-            // чтобы иконки PPT / Word / Excel всегда стояли слева от подписи.
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 14.0;
-                for label in ["Excel", "Word", "PPT"] {
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 5.0;
-                        draw_icon(ui, Icon::Doc, 14.5, TEXT_DIM);
-                        ui.label(RichText::new(label).size(13.0).color(TEXT_DIM));
-                    });
-                }
-            });
-        });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 14.0;
+                    for label in ["Excel", "Word", "PPT"] {
+                        draw_doc_chip(ui, label);
+                    }
+                });
+            },
+        );
     }
 
     fn composer(&mut self, ui: &mut egui::Ui, width: f32, in_chat: bool) {
@@ -1416,18 +1479,13 @@ impl DshApp {
                                 if can_send && send_resp.clicked() {
                                     self.send_message();
                                 }
-                                ui.add_space(8.0);
-                                draw_icon(ui, Icon::ChevronDown, 11.5, MUTED);
+                                ui.add_space(4.0);
                                 let model = self
                                     .llm_config
                                     .as_ref()
                                     .map(model_display_name)
                                     .unwrap_or_else(|| "Модель не найдена".to_string());
-                                ui.label(RichText::new(model).size(13.0).color(TEXT_DIM));
-                                if in_chat && self.llm_config.is_some() {
-                                    ui.add_space(4.0);
-                                    draw_model_badge(ui);
-                                }
+                                draw_model_chip(ui, &model, in_chat && self.llm_config.is_some());
                             });
                         });
                     });
@@ -1542,12 +1600,14 @@ fn configure_style(ctx: &egui::Context) {
         .cloned()
         .unwrap_or_default();
 
-    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\segoeuib.ttf") {
+    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\seguisb.ttf")
+        .or_else(|_| std::fs::read(r"C:\Windows\Fonts\segoeuib.ttf"))
+    {
         fonts.font_data.insert(
-            "segoe_bold".to_string(),
+            "segoe_semibold".to_string(),
             std::sync::Arc::new(FontData::from_owned(bytes)),
         );
-        let mut semibold = vec!["segoe_bold".to_string()];
+        let mut semibold = vec!["segoe_semibold".to_string()];
         semibold.extend(prop_fallback);
         fonts.families.insert(semibold_family(), semibold);
     } else {
@@ -1650,7 +1710,7 @@ fn workspace_header(ui: &mut egui::Ui, title: &str, accented: bool) -> bool {
     } else {
         paint_icon(ui.painter(), icon_rect, Icon::Folder, MUTED);
     }
-    let font = FontId::new(13.0, semibold_family());
+    let font = FontId::proportional(13.0);
     let max_text_w = (rect.width() - 32.0).max(40.0);
     let shown = truncate_to_width(ui.painter(), title, font.clone(), max_text_w);
     let galley = ui.painter().layout_no_wrap(shown, font, text_color);
@@ -1726,12 +1786,12 @@ fn capitalize(text: &str) -> String {
 fn preview_badge(ui: &mut egui::Ui) {
     egui::Frame::new()
         .fill(Color32::from_rgb(43, 45, 52))
-        .corner_radius(7.0)
-        .inner_margin(egui::Margin::symmetric(7, 2))
+        .corner_radius(6.0)
+        .inner_margin(egui::Margin::symmetric(7, 1))
         .show(ui, |ui| {
             ui.label(
                 RichText::new("предварительный просмотр")
-                    .size(11.5)
+                    .size(11.0)
                     .color(Color32::from_rgb(178, 182, 192)),
             );
         });
