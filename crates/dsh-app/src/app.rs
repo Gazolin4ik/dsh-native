@@ -50,11 +50,6 @@ const MESSAGE_COL_WIDTH: f32 = 680.0;
 const BODY_SIZE: f32 = 14.0;
 const BODY_LINE_HEIGHT: f32 = 21.5;
 
-// Exact SVG path from @deepseek-ai/dsh-client-ui-primitives/src/client/FishLogo.tsx
-const FISH_LOGO_PATH: &str = "M22.9168 1.43018C22.6713 1.31018 22.5658 1.53918 22.4223 1.65519C22.3733 1.69269 22.3318 1.74169 22.2903 1.78669C21.9317 2.1697 21.5127 2.42121 20.9657 2.39121C20.1657 2.34621 19.4827 2.59771 18.8787 3.20973C18.7502 2.45521 18.3236 2.0047 17.6746 1.71569C17.3351 1.56568 16.9916 1.41518 16.7536 1.08867C16.5876 0.856163 16.5421 0.597155 16.4591 0.341647C16.4061 0.187643 16.3536 0.0301382 16.1761 0.00363739C15.9836 -0.0263635 15.9081 0.135141 15.8326 0.270145C15.5306 0.822162 15.4136 1.43018 15.4251 2.0462C15.4516 3.43174 16.0366 4.53527 17.1991 5.3203C17.3311 5.4103 17.3651 5.5003 17.3236 5.63181C17.2441 5.90231 17.1501 6.16482 17.0671 6.43533C17.0141 6.60784 16.9351 6.64584 16.7501 6.57033C16.1121 6.30383 15.5611 5.90931 15.074 5.4328C14.2475 4.63328 13.5 3.75075 12.568 3.05973C12.349 2.89822 12.13 2.74822 11.9034 2.60522C10.9524 1.68169 12.028 0.923165 12.277 0.833162C12.5375 0.739159 12.3675 0.41615 11.5259 0.42015C10.6844 0.42365 9.91439 0.705658 8.93286 1.08117C8.78935 1.13767 8.63835 1.17867 8.48384 1.21267C7.59332 1.04367 6.66829 1.00617 5.70226 1.11517C3.88321 1.31768 2.43016 2.1777 1.36213 3.64575C0.0790928 5.4103 -0.222916 7.41536 0.146595 9.50642C0.535106 11.7105 1.66014 13.535 3.38869 14.9616C5.18125 16.4406 7.24581 17.1657 9.60138 17.0266C11.0319 16.9441 12.6245 16.7526 14.421 15.2321C14.874 15.4576 15.3496 15.5476 16.1381 15.6151C16.7456 15.6716 17.3306 15.5851 17.7836 15.4911C18.4931 15.3411 18.4441 14.6841 18.1876 14.5636C16.1081 13.595 16.5646 13.9891 16.1496 13.67C17.2061 12.42 18.8202 10.1979 19.3182 7.17235C19.3672 6.83834 19.4297 6.36783 19.4222 6.09732C19.4182 5.93231 19.4562 5.86831 19.6447 5.84931C20.1657 5.78931 20.6712 5.64681 21.1357 5.3913C22.4833 4.65528 23.0268 3.44624 23.1548 1.9972C23.1738 1.77569 23.1508 1.54668 22.9168 1.43018ZM11.1749 14.4736C9.15936 12.889 8.18184 12.3675 7.77832 12.39C7.40081 12.4125 7.46881 12.8445 7.55182 13.126C7.63882 13.404 7.75182 13.5955 7.91033 13.8396C8.01983 14.0011 8.09533 14.2411 7.80083 14.4216C7.15181 14.8231 6.02327 14.2866 5.97027 14.2601C4.65673 13.4865 3.5587 12.4655 2.78467 11.069C2.03715 9.72493 1.60314 8.28289 1.53164 6.74384C1.51264 6.37233 1.62214 6.24082 1.99215 6.17332C2.47916 6.08332 2.98118 6.06432 3.46769 6.13582C5.52476 6.43633 7.27581 7.35586 8.74385 8.8129C9.58188 9.64243 10.2159 10.634 10.8689 11.6025C11.5634 12.631 12.3105 13.611 13.262 14.4146C13.598 14.6961 13.866 14.9101 14.1225 15.0681C13.349 15.1546 12.058 15.1731 11.1749 14.4746L11.1749 14.4736ZM12.141 8.25988C12.141 8.09488 12.273 7.96338 12.439 7.96338C12.4765 7.96338 12.5105 7.97088 12.541 7.98188C12.5825 7.99688 12.6205 8.01938 12.6505 8.05338C12.7035 8.10588 12.7335 8.18088 12.7335 8.25988C12.7335 8.42489 12.6015 8.55639 12.4355 8.55639C12.2695 8.55639 12.141 8.42489 12.141 8.25988ZM15.1415 9.79893C14.949 9.87793 14.7565 9.94544 14.5715 9.95294C14.2845 9.96794 13.9715 9.85143 13.8015 9.70893C13.5375 9.48742 13.3485 9.36342 13.2695 8.97691C13.2355 8.8119 13.2545 8.55639 13.2845 8.40989C13.3525 8.09438 13.277 7.89187 13.0545 7.70787C12.8735 7.55786 12.643 7.51636 12.39 7.51636C12.2955 7.51636 12.209 7.47486 12.1445 7.44136C12.039 7.38886 11.9519 7.25735 12.035 7.09585C12.0615 7.04335 12.19 6.91584 12.22 6.89334C12.5635 6.69784 12.9595 6.76184 13.326 6.90834C13.6655 7.04735 13.9225 7.30236 14.292 7.66287C14.6695 8.09838 14.7375 8.21838 14.9525 8.54539C15.1225 8.8009 15.277 9.06341 15.3831 9.36392C15.4471 9.55142 15.3641 9.70493 15.1415 9.79893Z";
-const FISH_LOGO_VIEWBOX_W: f32 = 23.16;
-const FISH_LOGO_VIEWBOX_H: f32 = 17.04;
-
 fn semibold_family() -> FontFamily {
     FontFamily::Name("semibold".into())
 }
@@ -93,7 +88,6 @@ enum Icon {
     Wrench,
     Smartphone,
     SidebarPanel,
-    HeroBubble,
     ArrowUp,
     Stop,
     Close,
@@ -115,9 +109,10 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let thin = Stroke::new(1.25, color);
 
     match icon {
-        Icon::Grid => {
-            let gap = s * 0.14;
-            let box_s = s * 0.64;
+Icon::Grid => {
+            let st = Stroke::new(1.3, color);
+            let gap = s * 0.13;
+            let box_s = s * 0.65;
             for dx in [-1.0, 1.0] {
                 for dy in [-1.0, 1.0] {
                     let min = pos2(
@@ -126,36 +121,36 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                     );
                     painter.rect_stroke(
                         Rect::from_min_size(min, vec2(box_s, box_s)),
-                        1.8,
-                        thin,
-                        StrokeKind::Inside,
+                        1.3,
+                        st,
+                        StrokeKind::Middle,
                     );
                 }
             }
         }
         Icon::Puzzle => {
-            // Контур пазла для «Плагины»
-            let left = c.x - s * 0.62;
-            let right = c.x + s * 0.42;
-            let top = c.y - s * 0.42;
-            let bottom = c.y + s * 0.62;
-            let pts = vec![
-                pos2(left, top),
-                pos2(c.x - s * 0.24, top),
-                pos2(c.x - s * 0.24, top - s * 0.24),
-                pos2(c.x - s * 0.1, top - s * 0.34),
-                pos2(c.x + s * 0.06, top - s * 0.24),
-                pos2(c.x + s * 0.06, top),
-                pos2(right, top),
-                pos2(right, c.y - s * 0.08),
-                pos2(right + s * 0.24, c.y - s * 0.08),
-                pos2(right + s * 0.34, c.y + s * 0.08),
-                pos2(right + s * 0.24, c.y + s * 0.24),
-                pos2(right, c.y + s * 0.24),
-                pos2(right, bottom),
-                pos2(left, bottom),
-            ];
-            painter.add(egui::Shape::closed_line(pts, thin));
+            // Четырёхлепестковая вертушка/цветок для «Плагины» (вместо пазла)
+            let st = Stroke::new(1.25, color);
+            let seg1 = ((0.0, 0.0), (0.28, -0.05), (0.62, -0.26), (0.86, -0.06));
+            let seg2 = ((0.86, -0.06), (0.94, 0.16), (0.76, 0.42), (0.46, 0.34));
+            let seg3 = ((0.46, 0.34), (0.24, 0.28), (0.10, 0.14), (0.0, 0.0));
+            for k in 0..4 {
+                let angle = (k as f32) * std::f32::consts::FRAC_PI_2;
+                let (ca, sa) = (angle.cos(), angle.sin());
+                let mut pts = Vec::with_capacity(24);
+                for (seg_idx, seg) in [seg1, seg2, seg3].iter().enumerate() {
+                    let steps = 8;
+                    let start_i = usize::from(seg_idx > 0);
+                    for i in start_i..=steps {
+                        let t = i as f32 / steps as f32;
+                        let (bx, by) = cubic_bezier(seg.0, seg.1, seg.2, seg.3, t);
+                        let rx = bx * ca - by * sa;
+                        let ry = bx * sa + by * ca;
+                        pts.push(pos2(c.x + rx * s, c.y + ry * s));
+                    }
+                }
+                painter.add(egui::Shape::closed_line(pts, st));
+            }
         }
         Icon::Sparkle => {
             let r_out = s * 0.84;
@@ -178,9 +173,9 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([c, pos2(c.x + s * 0.32, c.y + s * 0.16)], thin);
         }
         Icon::MoreGrid => {
-            // 3 контурных квадратика + плюсик внизу справа (как в оригинале у «Ещё»)
-            let gap = s * 0.14;
-            let box_s = s * 0.62;
+            let st = Stroke::new(1.3, color);
+            let gap = s * 0.13;
+            let box_s = s * 0.65;
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0)] {
                 let min = pos2(
                     c.x + if dx < 0.0 { -gap - box_s } else { gap },
@@ -188,15 +183,15 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                 );
                 painter.rect_stroke(
                     Rect::from_min_size(min, vec2(box_s, box_s)),
-                    1.6,
-                    thin,
-                    StrokeKind::Inside,
+                    1.3,
+                    st,
+                    StrokeKind::Middle,
                 );
             }
             let pc = pos2(c.x + gap + box_s * 0.5, c.y + gap + box_s * 0.5);
-            let pr = box_s * 0.44;
-            painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], thin);
-            painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], thin);
+            let pr = box_s * 0.48;
+            painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], st);
+            painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], st);
         }
         Icon::Search => {
             let center = pos2(c.x - s * 0.12, c.y - s * 0.12);
@@ -211,10 +206,12 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             );
         }
         Icon::Sliders => {
-            for (i, knob_x) in [-0.24_f32, 0.28].iter().enumerate() {
+            for (i, knob_x) in [-0.26_f32, 0.28].iter().enumerate() {
                 let y = c.y + if i == 0 { -s * 0.34 } else { s * 0.34 };
                 painter.line_segment([pos2(c.x - s * 0.78, y), pos2(c.x + s * 0.78, y)], thin);
-                painter.circle_filled(pos2(c.x + s * knob_x, y), 2.1, color);
+                let kc = pos2(c.x + s * knob_x, y);
+                painter.circle_filled(kc, 2.25, SIDEBAR);
+                painter.circle_stroke(kc, 2.25, thin);
             }
         }
         Icon::Plus => {
@@ -223,25 +220,22 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([pos2(c.x, c.y - r), pos2(c.x, c.y + r)], stroke);
         }
         Icon::NewChat => {
-            // Облачко чата с плюсиком внутри для кнопки «Новая сессия»
-            let r = Rect::from_center_size(pos2(c.x, c.y - s * 0.04), vec2(s * 1.56, s * 1.24));
-            let pts = vec![
-                pos2(r.left() + s * 0.22, r.top()),
-                pos2(r.right() - s * 0.22, r.top()),
-                pos2(r.right(), r.top() + s * 0.22),
-                pos2(r.right(), r.bottom() - s * 0.22),
-                pos2(r.right() - s * 0.22, r.bottom()),
-                pos2(r.left() + s * 0.44, r.bottom()),
-                pos2(r.left() + s * 0.06, r.bottom() + s * 0.22),
-                pos2(r.left() + s * 0.14, r.bottom() - s * 0.04),
-                pos2(r.left(), r.bottom() - s * 0.2),
-                pos2(r.left(), r.top() + s * 0.22),
-            ];
-            painter.add(egui::Shape::closed_line(pts, thin));
-            let pr = s * 0.3;
-            let pc = r.center();
-            painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], thin);
-            painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], thin);
+            // Круглое облачко чата с маленьким хвостиком снизу-слева и «+» (MessageCirclePlus)
+            let r = s * 0.79;
+            let start_deg = 156.0_f32;
+            let end_deg = 476.0_f32; // полный обход по часовой до 116°
+            let steps = 28;
+            let mut pts = Vec::with_capacity(steps + 2);
+            for i in 0..=steps {
+                let deg = start_deg + (end_deg - start_deg) * (i as f32 / steps as f32);
+                let rad = deg.to_radians();
+                pts.push(pos2(c.x + rad.cos() * r, c.y + rad.sin() * r));
+            }
+            pts.push(pos2(c.x - r * 0.92, c.y + r * 0.90));
+            painter.add(egui::Shape::closed_line(pts, Stroke::new(1.3, color)));
+            let pr = s * 0.31;
+            painter.line_segment([pos2(c.x - pr, c.y), pos2(c.x + pr, c.y)], Stroke::new(1.3, color));
+            painter.line_segment([pos2(c.x, c.y - pr), pos2(c.x, c.y + pr)], Stroke::new(1.3, color));
         }
         Icon::Folder => {
             // Мягкая контурная папка (используется и для активной синей)
@@ -311,23 +305,22 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.circle_filled(pos2(c.x + s * 0.26, head.center().y), 1.2, color);
         }
         Icon::DocPpt => {
-            // Экран презентации на подставке
-            let screen = Rect::from_center_size(pos2(c.x, c.y - s * 0.14), vec2(s * 1.48, s * 1.02));
-            painter.rect_stroke(screen, 1.8, thin, StrokeKind::Inside);
+            let screen = Rect::from_center_size(pos2(c.x, c.y - s * 0.14), vec2(s * 1.54, s * 0.96));
+            painter.rect_stroke(screen, 1.6, thin, StrokeKind::Middle);
             painter.line_segment(
-                [pos2(screen.left() - s * 0.12, screen.top()), pos2(screen.right() + s * 0.12, screen.top())],
+                [
+                    pos2(screen.left() - s * 0.12, screen.top()),
+                    pos2(screen.right() + s * 0.12, screen.top()),
+                ],
                 stroke,
             );
+            painter.line_segment([pos2(c.x, screen.bottom()), pos2(c.x, c.y + s * 0.62)], thin);
             painter.line_segment(
-                [pos2(c.x, screen.bottom()), pos2(c.x, c.y + s * 0.68)],
+                [pos2(c.x, c.y + s * 0.54), pos2(c.x - s * 0.32, c.y + s * 0.78)],
                 thin,
             );
             painter.line_segment(
-                [pos2(c.x, c.y + s * 0.56), pos2(c.x - s * 0.34, c.y + s * 0.78)],
-                thin,
-            );
-            painter.line_segment(
-                [pos2(c.x, c.y + s * 0.56), pos2(c.x + s * 0.34, c.y + s * 0.78)],
+                [pos2(c.x, c.y + s * 0.54), pos2(c.x + s * 0.32, c.y + s * 0.78)],
                 thin,
             );
         }
@@ -365,14 +358,30 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             }
         }
         Icon::Wrench => {
-            // Гаечный ключ для футера сайдбара
+            // Честная открытая С-дуга ключа без «маски-круга» (не похожа на лупу)
+            let hc = pos2(c.x + s * 0.30, c.y - s * 0.30);
+            let r = s * 0.36;
+            let start_deg = 285.0_f32;
+            let end_deg = -15.0_f32; // обход 300° назад, зев открыт на 45° вправо-вверх
+            let steps = 16;
+            let mut jaw = Vec::with_capacity(steps + 3);
+            let a0 = start_deg.to_radians();
+            jaw.push(pos2(hc.x + a0.cos() * r * 0.62, hc.y + a0.sin() * r * 0.62));
+            for i in 0..=steps {
+                let deg = start_deg + (end_deg - start_deg) * (i as f32 / steps as f32);
+                let rad = deg.to_radians();
+                jaw.push(pos2(hc.x + rad.cos() * r, hc.y + rad.sin() * r));
+            }
+            let a1 = end_deg.to_radians();
+            jaw.push(pos2(hc.x + a1.cos() * r * 0.62, hc.y + a1.sin() * r * 0.62));
+            painter.add(egui::Shape::line(jaw, thin));
+            // Рукоятка ключа от нижней кромки головки влево-вниз
+            let back = 135.0_f32.to_radians();
+            let handle_start = pos2(hc.x + back.cos() * r, hc.y + back.sin() * r);
             painter.line_segment(
-                [pos2(c.x - s * 0.62, c.y + s * 0.62), pos2(c.x + s * 0.22, c.y - s * 0.22)],
-                stroke,
+                [handle_start, pos2(c.x - s * 0.62, c.y + s * 0.62)],
+                Stroke::new(1.5, color),
             );
-            let head = pos2(c.x + s * 0.34, c.y - s * 0.34);
-            painter.circle_stroke(head, s * 0.4, thin);
-            painter.circle_filled(pos2(c.x + s * 0.6, c.y - s * 0.6), s * 0.22, SIDEBAR);
         }
         Icon::Smartphone => {
             // Иконка смартфона для футера сайдбара
@@ -385,39 +394,6 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.rect_stroke(r, 2.6, thin, StrokeKind::Inside);
             let split_x = r.left() + r.width() * 0.36;
             painter.line_segment([pos2(split_x, r.top()), pos2(split_x, r.bottom())], thin);
-        }
-        Icon::HeroBubble => {
-            // Закрашенный белый кит (силуэт логотипа оригинального DSH)
-            let body = Rect::from_center_size(pos2(c.x + s * 0.14, c.y + s * 0.04), vec2(s * 1.42, s * 0.98));
-            painter.rect_filled(body, s * 0.46, color);
-            // Хвостик вверх-влево
-            let tail_base = pos2(body.left() + s * 0.06, body.center().y + s * 0.06);
-            let tail_mid = pos2(c.x - s * 0.68, c.y - s * 0.12);
-            let tail_st = Stroke::new(s * 0.24, color);
-            painter.line_segment([tail_base, tail_mid], tail_st);
-            painter.circle_filled(tail_mid, s * 0.13, color);
-            painter.line_segment(
-                [tail_mid, pos2(c.x - s * 0.86, c.y - s * 0.42)],
-                Stroke::new(s * 0.16, color),
-            );
-            painter.circle_filled(pos2(c.x - s * 0.86, c.y - s * 0.42), s * 0.09, color);
-            painter.line_segment(
-                [tail_mid, pos2(c.x - s * 0.56, c.y - s * 0.46)],
-                Stroke::new(s * 0.14, color),
-            );
-            painter.circle_filled(pos2(c.x - s * 0.56, c.y - s * 0.46), s * 0.08, color);
-            // Тёмный вырез глаза и улыбки справа
-            let eye = pos2(body.right() - s * 0.4, body.center().y - s * 0.12);
-            painter.circle_filled(eye, s * 0.1, BG);
-            let cut = Stroke::new(s * 0.11, BG);
-            painter.line_segment(
-                [pos2(body.center().x - s * 0.04, body.center().y + s * 0.14), pos2(body.right() - s * 0.22, body.center().y + s * 0.24)],
-                cut,
-            );
-            painter.line_segment(
-                [pos2(body.right() - s * 0.22, body.center().y + s * 0.24), pos2(body.right() - s * 0.02, body.center().y + s * 0.08)],
-                cut,
-            );
         }
         Icon::ArrowUp => {
             let h = s * 0.56;
@@ -446,17 +422,20 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
         }
         Icon::Shield => {
             let pts = vec![
-                pos2(c.x, c.y - s * 0.8),
-                pos2(c.x + s * 0.66, c.y - s * 0.48),
-                pos2(c.x + s * 0.52, c.y + s * 0.35),
-                pos2(c.x, c.y + s * 0.8),
-                pos2(c.x - s * 0.52, c.y + s * 0.35),
-                pos2(c.x - s * 0.66, c.y - s * 0.48),
+                pos2(c.x, c.y - s * 0.80),
+                pos2(c.x + s * 0.42, c.y - s * 0.64),
+                pos2(c.x + s * 0.68, c.y - s * 0.48),
+                pos2(c.x + s * 0.62, c.y + s * 0.08),
+                pos2(c.x + s * 0.40, c.y + s * 0.50),
+                pos2(c.x, c.y + s * 0.80),
+                pos2(c.x - s * 0.40, c.y + s * 0.50),
+                pos2(c.x - s * 0.62, c.y + s * 0.08),
+                pos2(c.x - s * 0.68, c.y - s * 0.48),
+                pos2(c.x - s * 0.42, c.y - s * 0.64),
             ];
             painter.add(egui::Shape::closed_line(pts, thin));
-            // Небольшая галочка внутри щита
             painter.line_segment(
-                [pos2(c.x - s * 0.24, c.y + s * 0.02), pos2(c.x - s * 0.04, c.y + s * 0.24)],
+                [pos2(c.x - s * 0.24, c.y + s * 0.04), pos2(c.x - s * 0.04, c.y + s * 0.24)],
                 thin,
             );
             painter.line_segment(
@@ -539,6 +518,98 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     }
 }
 
+fn cubic_bezier(
+    p0: (f32, f32),
+    p1: (f32, f32),
+    p2: (f32, f32),
+    p3: (f32, f32),
+    t: f32,
+) -> (f32, f32) {
+    let mt = 1.0 - t;
+    let x = mt * mt * mt * p0.0
+        + 3.0 * mt * mt * t * p1.0
+        + 3.0 * mt * t * t * p2.0
+        + t * t * t * p3.0;
+    let y = mt * mt * mt * p0.1
+        + 3.0 * mt * mt * t * p1.1
+        + 3.0 * mt * t * t * p2.1
+        + t * t * t * p3.1;
+    (x, y)
+}
+
+fn quad_bezier(p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), t: f32) -> (f32, f32) {
+    let mt = 1.0 - t;
+    (
+        mt * mt * p0.0 + 2.0 * mt * t * p1.0 + t * t * p2.0,
+        mt * mt * p0.1 + 2.0 * mt * t * p1.1 + t * t * p2.1,
+    )
+}
+
+fn paint_hero_whale(painter: &egui::Painter, rect: Rect, color: Color32, cutout: Color32) {
+    let w = rect.width();
+    let h = rect.height();
+    let pt = |u: f32, v: f32| pos2(rect.left() + u * w, rect.top() + v * h);
+
+    // 1. Основная голова-маска (строго выпуклый суперэллипс)
+    let mut head_pts = Vec::with_capacity(48);
+    let p_head = 2.8_f32;
+    for i in 0..48 {
+        let th = (i as f32 / 48.0) * std::f32::consts::TAU;
+        let (ct, st) = (th.cos(), th.sin());
+        let ex = ct.signum() * ct.abs().powf(2.0 / p_head);
+        let ey = st.signum() * st.abs().powf(2.0 / p_head);
+        let taper = if ey < 0.0 { 1.0 + 0.05 * ey } else { 1.0 };
+        head_pts.push(pt(0.365 + ex * 0.32 * taper, 0.51 + ey * 0.425));
+    }
+    painter.add(egui::Shape::convex_polygon(head_pts, color, Stroke::NONE));
+
+    // 2. Плавный изгиб хвоста справа снизу (круглый свип без артефактов вогнутости)
+    let stem_steps = 24;
+    for i in 0..=stem_steps {
+        let t = i as f32 / stem_steps as f32;
+        let (u, v) = quad_bezier((0.50, 0.77), (0.76, 0.81), (0.835, 0.57), t);
+        let r_v = 0.165 * (1.0 - t).powf(1.15) + 0.046 * t;
+        painter.circle_filled(pt(u, v), r_v * h, color);
+    }
+
+    // 3. Левая и правая округлые лопасти хвостового плавника
+    let fluke_steps = 14;
+    for i in 0..=fluke_steps {
+        let t = i as f32 / fluke_steps as f32;
+        let bulge = (t * std::f32::consts::PI).sin() * 0.014;
+        let r_v = 0.044 * (1.0 - t) + 0.025 * t + bulge;
+        let (lu, lv) = quad_bezier((0.825, 0.575), (0.785, 0.495), (0.772, 0.395), t);
+        painter.circle_filled(pt(lu, lv), r_v * h, color);
+        let (ru, rv) = quad_bezier((0.840, 0.570), (0.910, 0.520), (0.945, 0.425), t);
+        painter.circle_filled(pt(ru, rv), r_v * h, color);
+    }
+
+    // 4. Большой тёмный вырез-визор внутри головы
+    let mut visor_pts = Vec::with_capacity(40);
+    let p_visor = 3.2_f32;
+    for i in 0..40 {
+        let th = (i as f32 / 40.0) * std::f32::consts::TAU;
+        let (ct, st) = (th.cos(), th.sin());
+        let ex = ct.signum() * ct.abs().powf(2.0 / p_visor);
+        let ey = st.signum() * st.abs().powf(2.0 / p_visor);
+        let half_w = 0.214 - 0.014 * ey;
+        visor_pts.push(pt(0.365 + ex * half_w, 0.585 + ey * 0.220));
+    }
+    painter.add(egui::Shape::convex_polygon(visor_pts, cutout, Stroke::NONE));
+
+    // Плавная белая выемка-переносица внизу по центру визора
+    painter.circle_filled(pt(0.365, 0.832), 0.080 * h, color);
+
+    // 5. Три маленькие тёмные точки в левой верхней части лба
+    for u in [0.175_f32, 0.268, 0.361] {
+        painter.circle_filled(pt(u, 0.225), 0.036 * h, cutout);
+    }
+}
+
+fn draw_hero_whale(ui: &mut egui::Ui, size: egui::Vec2, color: Color32, cutout: Color32) {
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    paint_hero_whale(ui.painter(), rect, color, cutout);
+}
 fn draw_icon(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) {
     let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     paint_icon(ui.painter(), rect, icon, color);
@@ -749,7 +820,6 @@ pub struct DshApp {
     expanded_reasoning: HashSet<String>,
     runtime: tokio::runtime::Runtime,
     client: reqwest::Client,
-    fish_logo: Option<egui::TextureHandle>,
     chat_rx: Option<tokio::sync::mpsc::UnboundedReceiver<ChatEvent>>,
     chat_task: Option<tokio::task::JoinHandle<()>>,
     is_streaming: bool,
@@ -813,7 +883,6 @@ impl DshApp {
             expanded_reasoning: HashSet::new(),
             runtime,
             client,
-            fish_logo: None,
             chat_rx: None,
             chat_task: None,
             is_streaming: false,
@@ -1391,75 +1460,44 @@ impl DshApp {
         }
     }
 
-    fn fish_logo_texture(&mut self, ctx: &egui::Context) -> Option<egui::TextureHandle> {
-        if self.fish_logo.is_none() {
-            let scale = 3.0_f32;
-            let w = (FISH_LOGO_VIEWBOX_W * scale).ceil() as u32;
-            let h = (FISH_LOGO_VIEWBOX_H * scale).ceil() as u32;
-            let svg = format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {FISH_LOGO_VIEWBOX_W} {FISH_LOGO_VIEWBOX_H}"><path d="{FISH_LOGO_PATH}" fill="#ECECEA"/></svg>"##
-            );
-            let tree = resvg::usvg::Tree::from_str(
-                &svg,
-                &resvg::usvg::Options::default(),
-                &resvg::usvg::Resolvers::default(),
-            )
-            .ok()?;
-            let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h)?;
-            resvg::render(
-                &tree,
-                resvg::tiny_skia::Transform::default(),
-                &mut pixmap.as_mut(),
-            );
-            let image = egui::ColorImage::from_rgba_premultiplied(
-                [w as usize, h as usize],
-                pixmap.data(),
-            );
-            let texture = ctx.load_texture("dsh_fish_logo", image, egui::TextureOptions::LINEAR);
-            self.fish_logo = Some(texture);
-        }
-        self.fish_logo.clone()
-    }
-
-    fn empty_state(&mut self, ui: &mut egui::Ui) {
-        let top = ((ui.available_height() - 256.0) * 0.48).max(28.0);
+fn empty_state(&mut self, ui: &mut egui::Ui) {
+        let top = ((ui.available_height() - 210.0) * 0.54).max(32.0);
         ui.add_space(top);
 
+        let title_font = FontId::new(24.0, semibold_family());
         let title_galley = ui.painter().layout_no_wrap(
             "В неизвестность".to_string(),
-            FontId::new(27.0, semibold_family()),
+            title_font.clone(),
             TEXT,
         );
         let badge_galley = ui.painter().layout_no_wrap(
             "Предварительный просмотр".to_string(),
-            FontId::proportional(11.5),
+            FontId::proportional(11.0),
             BADGE_TEXT,
         );
-        let hero_icon_w = 34.0;
-        let gap_1 = 8.0;
+        let hero_size = vec2(38.0, 26.0);
+        let gap_1 = 9.0;
         let gap_2 = 10.0;
-        let badge_w = badge_galley.size().x + 18.0;
-        let hero_total_w = hero_icon_w + gap_1 + title_galley.size().x + gap_2 + badge_w;
+        let badge_w = badge_galley.size().x + 14.0;
+        let hero_total_w = hero_size.x + gap_1 + title_galley.size().x + gap_2 + badge_w;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(((ui.available_width() - hero_total_w) * 0.5).max(0.0));
-            if let Some(texture) = self.fish_logo_texture(ui.ctx()) {
-                let fish_h = hero_icon_w * FISH_LOGO_VIEWBOX_H / FISH_LOGO_VIEWBOX_W;
-                ui.add(egui::Image::new((texture.id(), vec2(hero_icon_w, fish_h))));
-            } else {
-                draw_icon(ui, Icon::HeroBubble, hero_icon_w, TEXT);
-            }
-            ui.add_space(gap_1);
-            ui.label(
-                RichText::new("В неизвестность")
-                    .font(FontId::new(27.0, semibold_family()))
-                    .color(TEXT),
+            ui.allocate_ui_with_layout(
+                vec2(hero_total_w, 30.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    draw_hero_whale(ui, hero_size, Color32::WHITE, BG);
+                    ui.add_space(gap_1);
+                    ui.label(RichText::new("В неизвестность").font(title_font).color(TEXT));
+                    ui.add_space(gap_2);
+                    preview_badge(ui);
+                },
             );
-            ui.add_space(gap_2);
-            preview_badge(ui);
         });
 
-        ui.add_space(26.0);
+        ui.add_space(22.0);
         let content_width = ui.available_width().min(COMPOSER_WIDTH);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
@@ -1469,7 +1507,7 @@ impl DshApp {
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     self.settings_row(ui, content_width);
-                    ui.add_space(10.0);
+                    ui.add_space(8.0);
                     self.composer(ui, content_width, false);
                 },
             );
@@ -2432,18 +2470,28 @@ fn derive_preview_title(text: &str) -> String {
 }
 
 fn preview_badge(ui: &mut egui::Ui) {
-    egui::Frame::new()
-        .fill(BADGE_BG)
-        .stroke(Stroke::new(1.0, BADGE_BORDER))
-        .corner_radius(11.0)
-        .inner_margin(egui::Margin::symmetric(9, 3))
-        .show(ui, |ui| {
-            ui.label(
-                RichText::new("Предварительный просмотр")
-                    .size(11.5)
-                    .color(BADGE_TEXT),
-            );
-        });
+    let font = FontId::proportional(11.0);
+    let text = "Предварительный просмотр";
+    let text_galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font, BADGE_TEXT);
+    let size = vec2(text_galley.size().x + 14.0, 20.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().rect(
+        rect,
+        10.0,
+        BADGE_BG,
+        Stroke::new(1.0, BADGE_BORDER),
+        StrokeKind::Inside,
+    );
+    ui.painter().galley(
+        pos2(
+            rect.center().x - text_galley.size().x * 0.5,
+            rect.center().y - text_galley.size().y * 0.5 - 0.5,
+        ),
+        text_galley,
+        BADGE_TEXT,
+    );
 }
 
 fn session_matches(summary: &SessionSummary, query: &str) -> bool {

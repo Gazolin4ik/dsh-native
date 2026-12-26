@@ -16,4 +16,3 @@ egui.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
-resvg = "0.51"
