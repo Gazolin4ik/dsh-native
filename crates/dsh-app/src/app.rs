@@ -22,9 +22,9 @@ const SIDEBAR: Color32 = Color32::from_rgb(28, 28, 27);
 const BORDER: Color32 = Color32::from_rgb(42, 42, 40);
 const COMPOSER: Color32 = Color32::from_rgb(38, 38, 37);
 const COMPOSER_BORDER: Color32 = Color32::from_rgb(56, 56, 54);
-const NEW_SESSION_BG: Color32 = Color32::from_rgb(48, 48, 47);
-const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(58, 58, 56);
-const NEW_SESSION_BORDER: Color32 = Color32::from_rgb(74, 74, 71);
+const NEW_SESSION_BG: Color32 = Color32::from_rgb(56, 56, 55);
+const NEW_SESSION_HOVER: Color32 = Color32::from_rgb(66, 66, 64);
+const NEW_SESSION_BORDER: Color32 = Color32::from_rgb(82, 82, 79);
 const ROW_ACTIVE: Color32 = Color32::from_rgb(45, 45, 43);
 const ROW_HOVER: Color32 = Color32::from_rgb(39, 39, 37);
 const ROW_BORDER: Color32 = Color32::from_rgb(62, 62, 59);
@@ -109,10 +109,10 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let thin = Stroke::new(1.25, color);
 
     match icon {
-Icon::Grid => {
-            let st = Stroke::new(1.3, color);
-            let gap = s * 0.13;
-            let box_s = s * 0.65;
+        Icon::Grid => {
+            let st = Stroke::new(1.25, color);
+            let gap = s * 0.16;
+            let box_s = s * 0.62;
             for dx in [-1.0, 1.0] {
                 for dy in [-1.0, 1.0] {
                     let min = pos2(
@@ -121,7 +121,7 @@ Icon::Grid => {
                     );
                     painter.rect_stroke(
                         Rect::from_min_size(min, vec2(box_s, box_s)),
-                        1.3,
+                        1.7,
                         st,
                         StrokeKind::Middle,
                     );
@@ -129,17 +129,16 @@ Icon::Grid => {
             }
         }
         Icon::Puzzle => {
-            // Четырёхлепестковая вертушка/цветок для «Плагины» (вместо пазла)
-            let st = Stroke::new(1.25, color);
-            let seg1 = ((0.0, 0.0), (0.28, -0.05), (0.62, -0.26), (0.86, -0.06));
-            let seg2 = ((0.86, -0.06), (0.94, 0.16), (0.76, 0.42), (0.46, 0.34));
-            let seg3 = ((0.46, 0.34), (0.24, 0.28), (0.10, 0.14), (0.0, 0.0));
+            // 4 строго симметричных лепестка по сторонам света (0°, 90°, 180°, 270°)
+            let st = Stroke::new(1.2, color);
+            let upper = ((0.0, 0.0), (0.28, -0.28), (0.92, -0.38), (0.92, 0.0));
+            let lower = ((0.92, 0.0), (0.92, 0.38), (0.28, 0.28), (0.0, 0.0));
             for k in 0..4 {
                 let angle = (k as f32) * std::f32::consts::FRAC_PI_2;
                 let (ca, sa) = (angle.cos(), angle.sin());
-                let mut pts = Vec::with_capacity(24);
-                for (seg_idx, seg) in [seg1, seg2, seg3].iter().enumerate() {
-                    let steps = 8;
+                let mut pts = Vec::with_capacity(22);
+                for (seg_idx, seg) in [upper, lower].iter().enumerate() {
+                    let steps = 10;
                     let start_i = usize::from(seg_idx > 0);
                     for i in start_i..=steps {
                         let t = i as f32 / steps as f32;
@@ -173,9 +172,9 @@ Icon::Grid => {
             painter.line_segment([c, pos2(c.x + s * 0.32, c.y + s * 0.16)], thin);
         }
         Icon::MoreGrid => {
-            let st = Stroke::new(1.3, color);
-            let gap = s * 0.13;
-            let box_s = s * 0.65;
+            let st = Stroke::new(1.25, color);
+            let gap = s * 0.16;
+            let box_s = s * 0.62;
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0)] {
                 let min = pos2(
                     c.x + if dx < 0.0 { -gap - box_s } else { gap },
@@ -183,13 +182,13 @@ Icon::Grid => {
                 );
                 painter.rect_stroke(
                     Rect::from_min_size(min, vec2(box_s, box_s)),
-                    1.3,
+                    1.7,
                     st,
                     StrokeKind::Middle,
                 );
             }
             let pc = pos2(c.x + gap + box_s * 0.5, c.y + gap + box_s * 0.5);
-            let pr = box_s * 0.48;
+            let pr = box_s * 0.50;
             painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], st);
             painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], st);
         }
@@ -220,10 +219,10 @@ Icon::Grid => {
             painter.line_segment([pos2(c.x, c.y - r), pos2(c.x, c.y + r)], stroke);
         }
         Icon::NewChat => {
-            // Круглое облачко чата с маленьким хвостиком снизу-слева и «+» (MessageCirclePlus)
-            let r = s * 0.79;
-            let start_deg = 156.0_f32;
-            let end_deg = 476.0_f32; // полный обход по часовой до 116°
+            // Более компактное круглое облачко с коротким мягким хвостиком и «+»
+            let r = s * 0.78;
+            let start_deg = 152.0_f32;
+            let end_deg = 480.0_f32; // до 120°
             let steps = 28;
             let mut pts = Vec::with_capacity(steps + 2);
             for i in 0..=steps {
@@ -231,11 +230,12 @@ Icon::Grid => {
                 let rad = deg.to_radians();
                 pts.push(pos2(c.x + rad.cos() * r, c.y + rad.sin() * r));
             }
-            pts.push(pos2(c.x - r * 0.92, c.y + r * 0.90));
-            painter.add(egui::Shape::closed_line(pts, Stroke::new(1.3, color)));
-            let pr = s * 0.31;
-            painter.line_segment([pos2(c.x - pr, c.y), pos2(c.x + pr, c.y)], Stroke::new(1.3, color));
-            painter.line_segment([pos2(c.x, c.y - pr), pos2(c.x, c.y + pr)], Stroke::new(1.3, color));
+            pts.push(pos2(c.x - r * 0.80, c.y + r * 0.80));
+            let st = Stroke::new(1.3, color);
+            painter.add(egui::Shape::closed_line(pts, st));
+            let pr = s * 0.30;
+            painter.line_segment([pos2(c.x - pr, c.y), pos2(c.x + pr, c.y)], st);
+            painter.line_segment([pos2(c.x, c.y - pr), pos2(c.x, c.y + pr)], st);
         }
         Icon::Folder => {
             // Мягкая контурная папка (используется и для активной синей)
@@ -358,28 +358,29 @@ Icon::Grid => {
             }
         }
         Icon::Wrench => {
-            // Честная открытая С-дуга ключа без «маски-круга» (не похожа на лупу)
-            let hc = pos2(c.x + s * 0.30, c.y - s * 0.30);
-            let r = s * 0.36;
-            let start_deg = 285.0_f32;
-            let end_deg = -15.0_f32; // обход 300° назад, зев открыт на 45° вправо-вверх
+            // Широко раскрытый зев (~105°), чтобы на 15px не слипался в «лупу»
+            let hc = pos2(c.x + s * 0.28, c.y - s * 0.28);
+            let r = s * 0.44;
+            let start_deg = 265.0_f32;
+            let end_deg = 10.0_f32; // обход назад через левый низ, зев открыт на 45° вправо-вверх
             let steps = 16;
             let mut jaw = Vec::with_capacity(steps + 3);
             let a0 = start_deg.to_radians();
-            jaw.push(pos2(hc.x + a0.cos() * r * 0.62, hc.y + a0.sin() * r * 0.62));
+            jaw.push(pos2(hc.x + a0.cos() * r * 0.48, hc.y + a0.sin() * r * 0.48));
             for i in 0..=steps {
                 let deg = start_deg + (end_deg - start_deg) * (i as f32 / steps as f32);
                 let rad = deg.to_radians();
                 jaw.push(pos2(hc.x + rad.cos() * r, hc.y + rad.sin() * r));
             }
             let a1 = end_deg.to_radians();
-            jaw.push(pos2(hc.x + a1.cos() * r * 0.62, hc.y + a1.sin() * r * 0.62));
+            jaw.push(pos2(hc.x + a1.cos() * r * 0.48, hc.y + a1.sin() * r * 0.48));
             painter.add(egui::Shape::line(jaw, thin));
-            // Рукоятка ключа от нижней кромки головки влево-вниз
             let back = 135.0_f32.to_radians();
-            let handle_start = pos2(hc.x + back.cos() * r, hc.y + back.sin() * r);
             painter.line_segment(
-                [handle_start, pos2(c.x - s * 0.62, c.y + s * 0.62)],
+                [
+                    pos2(hc.x + back.cos() * r, hc.y + back.sin() * r),
+                    pos2(c.x - s * 0.64, c.y + s * 0.64),
+                ],
                 Stroke::new(1.5, color),
             );
         }
@@ -550,61 +551,65 @@ fn paint_hero_whale(painter: &egui::Painter, rect: Rect, color: Color32, cutout:
     let h = rect.height();
     let pt = |u: f32, v: f32| pos2(rect.left() + u * w, rect.top() + v * h);
 
-    // 1. Основная голова-маска (строго выпуклый суперэллипс)
-    let mut head_pts = Vec::with_capacity(48);
-    let p_head = 2.8_f32;
-    for i in 0..48 {
-        let th = (i as f32 / 48.0) * std::f32::consts::TAU;
+    // 1. Белая голова-маска: плоский лоб (p=3.3) и плавный низ (p=2.5), строго выпуклая
+    let mut head_pts = Vec::with_capacity(56);
+    for i in 0..56 {
+        let th = (i as f32 / 56.0) * std::f32::consts::TAU;
         let (ct, st) = (th.cos(), th.sin());
-        let ex = ct.signum() * ct.abs().powf(2.0 / p_head);
-        let ey = st.signum() * st.abs().powf(2.0 / p_head);
-        let taper = if ey < 0.0 { 1.0 + 0.05 * ey } else { 1.0 };
-        head_pts.push(pt(0.365 + ex * 0.32 * taper, 0.51 + ey * 0.425));
+        let p = if st < 0.0 { 3.3_f32 } else { 2.5_f32 };
+        let ex = ct.signum() * ct.abs().powf(2.0 / p);
+        let ey = st.signum() * st.abs().powf(2.0 / p);
+        head_pts.push(pt(0.350 + ex * 0.325, 0.515 + ey * 0.435));
     }
     painter.add(egui::Shape::convex_polygon(head_pts, color, Stroke::NONE));
 
-    // 2. Плавный изгиб хвоста справа снизу (круглый свип без артефактов вогнутости)
-    let stem_steps = 24;
+    // 2. Тонкий изящный стебель хвоста с чётким тёмным просветом справа от головы
+    let stem_steps = 28;
     for i in 0..=stem_steps {
         let t = i as f32 / stem_steps as f32;
-        let (u, v) = quad_bezier((0.50, 0.77), (0.76, 0.81), (0.835, 0.57), t);
-        let r_v = 0.165 * (1.0 - t).powf(1.15) + 0.046 * t;
+        let (u, v) = quad_bezier((0.48, 0.805), (0.74, 0.855), (0.825, 0.555), t);
+        let r_v = 0.140 * (1.0 - t).powf(1.35) + 0.034 * t;
         painter.circle_filled(pt(u, v), r_v * h, color);
     }
 
-    // 3. Левая и правая округлые лопасти хвостового плавника
-    let fluke_steps = 14;
+    // 3. Раздвоенные лопасти хвоста (сужающиеся к кончикам, без «утолщений-пальцев»)
+    let fluke_steps = 16;
     for i in 0..=fluke_steps {
         let t = i as f32 / fluke_steps as f32;
-        let bulge = (t * std::f32::consts::PI).sin() * 0.014;
-        let r_v = 0.044 * (1.0 - t) + 0.025 * t + bulge;
-        let (lu, lv) = quad_bezier((0.825, 0.575), (0.785, 0.495), (0.772, 0.395), t);
+        let bulge = (t * std::f32::consts::PI).sin() * 0.008;
+        let r_v = 0.035 * (1.0 - t) + 0.015 * t + bulge;
+        let (lu, lv) = quad_bezier((0.818, 0.560), (0.770, 0.475), (0.730, 0.365), t);
         painter.circle_filled(pt(lu, lv), r_v * h, color);
-        let (ru, rv) = quad_bezier((0.840, 0.570), (0.910, 0.520), (0.945, 0.425), t);
+        let (ru, rv) = quad_bezier((0.832, 0.560), (0.905, 0.485), (0.960, 0.355), t);
         painter.circle_filled(pt(ru, rv), r_v * h, color);
     }
 
-    // 4. Большой тёмный вырез-визор внутри головы
-    let mut visor_pts = Vec::with_capacity(40);
-    let p_visor = 3.2_f32;
-    for i in 0..40 {
-        let th = (i as f32 / 40.0) * std::f32::consts::TAU;
+    // 4. Крупный тёмный вырез-визор с тонкой белой рамкой
+    let mut visor_pts = Vec::with_capacity(48);
+    for i in 0..48 {
+        let th = (i as f32 / 48.0) * std::f32::consts::TAU;
         let (ct, st) = (th.cos(), th.sin());
-        let ex = ct.signum() * ct.abs().powf(2.0 / p_visor);
-        let ey = st.signum() * st.abs().powf(2.0 / p_visor);
-        let half_w = 0.214 - 0.014 * ey;
-        visor_pts.push(pt(0.365 + ex * half_w, 0.585 + ey * 0.220));
+        let p = if st < 0.0 { 3.6_f32 } else { 2.6_f32 };
+        let ex = ct.signum() * ct.abs().powf(2.0 / p);
+        let ey = st.signum() * st.abs().powf(2.0 / p);
+        visor_pts.push(pt(0.350 + ex * 0.256, 0.5875 + ey * 0.2675));
     }
     painter.add(egui::Shape::convex_polygon(visor_pts, cutout, Stroke::NONE));
 
-    // Плавная белая выемка-переносица внизу по центру визора
-    painter.circle_filled(pt(0.365, 0.832), 0.080 * h, color);
+    // Плавная широкая переносица снизу по центру (полностью внутри нижнего края головы)
+    let mut bridge_pts = Vec::with_capacity(28);
+    for i in 0..28 {
+        let th = (i as f32 / 28.0) * std::f32::consts::TAU;
+        bridge_pts.push(pt(0.350 + th.cos() * 0.075, 0.858 + th.sin() * 0.080));
+    }
+    painter.add(egui::Shape::convex_polygon(bridge_pts, color, Stroke::NONE));
 
-    // 5. Три маленькие тёмные точки в левой верхней части лба
-    for u in [0.175_f32, 0.268, 0.361] {
-        painter.circle_filled(pt(u, 0.225), 0.036 * h, cutout);
+    // 5. Три маленькие точки в левой верхней части лба
+    for u in [0.168_f32, 0.245, 0.322] {
+        painter.circle_filled(pt(u, 0.205), 0.029 * h, cutout);
     }
 }
+
 
 fn draw_hero_whale(ui: &mut egui::Ui, size: egui::Vec2, color: Color32, cutout: Color32) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -1475,10 +1480,10 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
             FontId::proportional(11.0),
             BADGE_TEXT,
         );
-        let hero_size = vec2(38.0, 26.0);
+        let hero_size = vec2(40.0, 26.0);
         let gap_1 = 9.0;
         let gap_2 = 10.0;
-        let badge_w = badge_galley.size().x + 14.0;
+        let badge_w = badge_galley.size().x + 18.0;
         let hero_total_w = hero_size.x + gap_1 + title_galley.size().x + gap_2 + badge_w;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
@@ -2311,7 +2316,7 @@ fn configure_style(ctx: &egui::Context) {
 }
 
 fn new_session_button(ui: &mut egui::Ui) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
     let fill = if response.hovered() {
         NEW_SESSION_HOVER
     } else {
@@ -2319,7 +2324,7 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
     };
     ui.painter().rect(
         rect,
-        10.0,
+        9.0,
         fill,
         Stroke::new(1.0, NEW_SESSION_BORDER),
         StrokeKind::Inside,
@@ -2327,9 +2332,9 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
     let galley = ui.painter().layout_no_wrap(
         "Новая сессия".to_string(),
         FontId::new(13.5, semibold_family()),
-        TEXT_DIM,
+        Color32::WHITE,
     );
-    let icon_size = 16.0;
+    let icon_size = 14.5;
     let total_w = icon_size + 8.0 + galley.size().x;
     let start_x = rect.center().x - total_w / 2.0;
     paint_icon(
@@ -2339,7 +2344,7 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
             vec2(icon_size, icon_size),
         ),
         Icon::NewChat,
-        TEXT_DIM,
+        Color32::WHITE,
     );
     ui.painter().galley(
         pos2(
@@ -2347,7 +2352,7 @@ fn new_session_button(ui: &mut egui::Ui) -> bool {
             rect.center().y - galley.size().y / 2.0,
         ),
         galley,
-        TEXT_DIM,
+        Color32::WHITE,
     );
     response.clicked()
 }
@@ -2394,9 +2399,9 @@ fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, badge: Option<&str>) {
     }
     paint_icon(
         ui.painter(),
-        Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.5, 15.5)),
+        Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(15.0, 15.0)),
         icon,
-        TEXT_DIM,
+        TEXT,
     );
     let galley =
         ui.painter()
@@ -2475,7 +2480,7 @@ fn preview_badge(ui: &mut egui::Ui) {
     let text_galley = ui
         .painter()
         .layout_no_wrap(text.to_string(), font, BADGE_TEXT);
-    let size = vec2(text_galley.size().x + 14.0, 20.0);
+    let size = vec2(text_galley.size().x + 18.0, 22.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     ui.painter().rect(
         rect,
