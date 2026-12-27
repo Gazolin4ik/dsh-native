@@ -627,69 +627,69 @@ fn paint_hero_combo(painter: &egui::Painter, rect: Rect, color: Color32, cutout:
     let h = rect.height();
     let pt = |u: f32, v: f32| pos2(rect.left() + u * w, rect.top() + v * h);
 
-    // 1. Белая голова-маска кита
+    // 1. Голова-маска: площе сверху (p=4.0) и мягче снизу (p=2.9), как в оригинале
     let mut head_pts = Vec::with_capacity(56);
     for i in 0..56 {
         let th = (i as f32 / 56.0) * std::f32::consts::TAU;
         let (ct, st) = (th.cos(), th.sin());
-        let p = if st < 0.0 { 3.3_f32 } else { 2.5_f32 };
+        let p = if st < 0.0 { 4.0_f32 } else { 2.9_f32 };
         let ex = ct.signum() * ct.abs().powf(2.0 / p);
         let ey = st.signum() * st.abs().powf(2.0 / p);
-        head_pts.push(pt(0.350 + ex * 0.330, 0.515 + ey * 0.435));
+        head_pts.push(pt(0.345 + ex * 0.315, 0.500 + ey * 0.435));
     }
     painter.add(egui::Shape::convex_polygon(head_pts, color, Stroke::NONE));
 
-    // 2. Тонкий стебель хвоста
-    let stem_steps = 28;
+    // 2. Более компактный и низкий стебель хвоста
+    let stem_steps = 24;
     for i in 0..=stem_steps {
         let t = i as f32 / stem_steps as f32;
-        let (u, v) = quad_bezier((0.48, 0.815), (0.74, 0.865), (0.825, 0.565), t);
-        let r_v = 0.125 * (1.0 - t).powf(1.35) + 0.032 * t;
+        let (u, v) = quad_bezier((0.48, 0.81), (0.76, 0.86), (0.835, 0.625), t);
+        let r_v = 0.118 * (1.0 - t).powf(1.30) + 0.038 * t;
         painter.circle_filled(pt(u, v), r_v * h, color);
     }
 
-    // 3. Раздвоенные V-лопасти хвоста
-    let fluke_steps = 16;
+    // 3. Небольшие мягкие лопасти хвоста (заканчиваются на уровне середины тела)
+    let fluke_steps = 14;
     for i in 0..=fluke_steps {
         let t = i as f32 / fluke_steps as f32;
-        let bulge = (t * std::f32::consts::PI).sin() * 0.006;
-        let r_l = 0.032 * (1.0 - t) + 0.017 * t + bulge;
-        let (lu, lv) = quad_bezier((0.818, 0.568), (0.772, 0.482), (0.732, 0.382), t);
+        let bulge = (t * std::f32::consts::PI).sin() * 0.010;
+        let r_l = 0.036 * (1.0 - t) + 0.020 * t + bulge;
+        let (lu, lv) = quad_bezier((0.828, 0.630), (0.785, 0.558), (0.754, 0.495), t);
         painter.circle_filled(pt(lu, lv), r_l * h, color);
-        let r_r = 0.032 * (1.0 - t) + 0.015 * t + bulge * 1.1;
-        let (ru, rv) = quad_bezier((0.832, 0.566), (0.905, 0.490), (0.962, 0.352), t);
+        let r_r = 0.036 * (1.0 - t) + 0.018 * t + bulge;
+        let (ru, rv) = quad_bezier((0.842, 0.628), (0.905, 0.565), (0.946, 0.485), t);
         painter.circle_filled(pt(ru, rv), r_r * h, color);
     }
 
-    // 4. Тёмный вырез-визор
+    // 4. Визор с более плоскими верхом/низом и тонкими боковыми стенками
     let mut visor_pts = Vec::with_capacity(48);
     for i in 0..48 {
         let th = (i as f32 / 48.0) * std::f32::consts::TAU;
         let (ct, st) = (th.cos(), th.sin());
-        let p = if st < 0.0 { 3.8_f32 } else { 2.4_f32 };
+        let p = if st < 0.0 { 4.6_f32 } else { 2.9_f32 };
         let ex = ct.signum() * ct.abs().powf(2.0 / p);
         let ey = st.signum() * st.abs().powf(2.0 / p);
-        let taper = if ey > 0.0 { 1.0 - 0.08 * ey } else { 1.0 };
-        visor_pts.push(pt(0.350 + ex * 0.270 * taper, 0.595 + ey * 0.285));
+        let taper = if ey > 0.0 { 1.0 - 0.05 * ey } else { 1.0 };
+        visor_pts.push(pt(0.345 + ex * 0.258 * taper, 0.562 + ey * 0.288));
     }
     painter.add(egui::Shape::convex_polygon(visor_pts, cutout, Stroke::NONE));
 
-    // Плавная белая переносица снизу по центру
+    // Белая выемка-переносица (верх ~0.787, низ ~0.923 — полностью внутри подбородка)
     let mut bridge_pts = Vec::with_capacity(28);
     for i in 0..28 {
         let th = (i as f32 / 28.0) * std::f32::consts::TAU;
-        bridge_pts.push(pt(0.350 + th.cos() * 0.092, 0.878 + th.sin() * 0.058));
+        bridge_pts.push(pt(0.345 + th.cos() * 0.082, 0.855 + th.sin() * 0.068));
     }
     painter.add(egui::Shape::convex_polygon(bridge_pts, color, Stroke::NONE));
 
-    // 5. Три точки на лбу
-    for u in [0.165_f32, 0.255, 0.345] {
-        painter.circle_filled(pt(u, 0.195), 0.032 * h, cutout);
+    // 5. Три мелкие точки плотно в левом верхнем углу лба
+    for u in [0.150_f32, 0.224, 0.298] {
+        painter.circle_filled(pt(u, 0.170), 0.031 * h, cutout);
     }
 
-    // 6. Белый шестиугольник по центру свободной зоны визора (над переносицей)
-    let hc = pt(0.350, 0.565);
-    let hex_r = 0.225 * h;
+    // 6. Шестиугольник по центру свободной области визора (над переносицей)
+    let hc = pt(0.345, 0.530);
+    let hex_r = 0.220 * h;
     let mut verts = [(0.0_f32, 0.0_f32); 6];
     for i in 0..6 {
         let angle = (i as f32 * 60.0).to_radians();
@@ -717,21 +717,22 @@ fn paint_hero_combo(painter: &egui::Painter, rect: Rect, color: Color32, cutout:
     }
     painter.add(egui::Shape::convex_polygon(hex_pts, color, Stroke::NONE));
 
-    // 7. Два симметричных изогнутых выреза (верх+право и низ+лево) с S-зазором `\`
+    // 7. Две симметричные петли выреза с диагональным S-зазором `\`
     let lobe_steps = 20;
     for sign in [1.0_f32, -1.0_f32] {
-        let p0 = (0.0, -0.47 * sign);
+        let p0 = (0.0, -0.45 * sign);
         let p1 = (0.0, 0.0);
-        let p2 = (0.47 * sign, 0.0);
+        let p2 = (0.45 * sign, 0.0);
         for i in 0..=lobe_steps {
             let t = i as f32 / lobe_steps as f32;
             let (lx, ly) = quad_bezier(p0, p1, p2, t);
             let u = (2.0 * t - 1.0).abs();
-            let rad = hex_r * (0.072 + 0.098 * u * u);
+            let rad = hex_r * (0.068 + 0.102 * u * u);
             painter.circle_filled(pos2(hc.x + lx * hex_r, hc.y + ly * hex_r), rad, cutout);
         }
     }
 }
+
 
 fn draw_hero_combo(ui: &mut egui::Ui, size: egui::Vec2, color: Color32, cutout: Color32) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -1603,16 +1604,16 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
             FontId::proportional(11.0),
             BADGE_TEXT,
         );
-        let hero_size = vec2(54.0, 36.0);
-        let gap_1 = 10.0;
-        let gap_2 = 12.0;
+        let hero_size = vec2(42.0, 28.0);
+        let gap_1 = 9.0;
+        let gap_2 = 10.0;
         let badge_w = badge_galley.size().x + 18.0;
         let hero_total_w = hero_size.x + gap_1 + title_galley.size().x + gap_2 + badge_w;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(((ui.available_width() - hero_total_w) * 0.5).max(0.0));
             ui.allocate_ui_with_layout(
-                vec2(hero_total_w, 38.0),
+                vec2(hero_total_w, 30.0),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
