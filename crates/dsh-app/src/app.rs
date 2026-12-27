@@ -102,6 +102,9 @@ enum Icon {
     ThumbUp,
     ThumbDown,
     Branch,
+    Github,
+    Image,
+    FileDoc,
 }
 
 enum CaptionIcon {
@@ -768,17 +771,82 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             );
         }
         Icon::Branch => {
-            painter.circle_stroke(pos2(c.x - s * 0.42, c.y - s * 0.42), s * 0.22, thin);
-            painter.circle_stroke(pos2(c.x - s * 0.42, c.y + s * 0.46), s * 0.22, thin);
-            painter.circle_stroke(pos2(c.x + s * 0.44, c.y - s * 0.18), s * 0.22, thin);
-            painter.line_segment(
-                [pos2(c.x - s * 0.42, c.y - s * 0.2), pos2(c.x - s * 0.42, c.y + s * 0.24)],
-                thin,
+            // Иконка «поделиться» (<) как в оригинале
+            let left = pos2(c.x - s * 0.48, c.y);
+            let top_r = pos2(c.x + s * 0.46, c.y - s * 0.50);
+            let bot_r = pos2(c.x + s * 0.46, c.y + s * 0.50);
+            painter.line_segment([left, top_r], thin);
+            painter.line_segment([left, bot_r], thin);
+            let nr = s * 0.22;
+            for pt in [left, top_r, bot_r] {
+                painter.circle_filled(pt, nr, BG);
+                painter.circle_stroke(pt, nr, thin);
+            }
+        }
+        Icon::Github => {
+            // Круглый значок с упрощённым вырезом Octocat
+            painter.circle_filled(c, s * 0.78, color);
+            let head = [
+                pos2(c.x - s * 0.42, c.y + s * 0.08),
+                pos2(c.x - s * 0.36, c.y - s * 0.26),
+                pos2(c.x - s * 0.22, c.y - s * 0.42),
+                pos2(c.x - s * 0.08, c.y - s * 0.24),
+                pos2(c.x + s * 0.08, c.y - s * 0.24),
+                pos2(c.x + s * 0.22, c.y - s * 0.42),
+                pos2(c.x + s * 0.36, c.y - s * 0.26),
+                pos2(c.x + s * 0.42, c.y + s * 0.08),
+                pos2(c.x + s * 0.26, c.y + s * 0.30),
+                pos2(c.x + s * 0.18, c.y + s * 0.34),
+                pos2(c.x + s * 0.18, c.y + s * 0.78),
+                pos2(c.x - s * 0.18, c.y + s * 0.78),
+                pos2(c.x - s * 0.18, c.y + s * 0.34),
+                pos2(c.x - s * 0.26, c.y + s * 0.30),
+            ];
+            painter.add(egui::Shape::convex_polygon(head[..10].to_vec(), BG, Stroke::NONE));
+            painter.rect_filled(
+                Rect::from_min_max(pos2(c.x - s * 0.17, c.y + s * 0.26), pos2(c.x + s * 0.17, c.y + s * 0.78)),
+                0.0,
+                BG,
             );
             painter.line_segment(
-                [pos2(c.x - s * 0.2, c.y - s * 0.32), pos2(c.x + s * 0.22, c.y - s * 0.22)],
-                thin,
+                [pos2(c.x - s * 0.42, c.y + s * 0.40), pos2(c.x - s * 0.17, c.y + s * 0.56)],
+                Stroke::new(1.1, BG),
             );
+        }
+        Icon::Image => {
+            let r = Rect::from_center_size(c, vec2(s * 1.44, s * 1.32));
+            painter.rect_stroke(r, 2.0, thin, StrokeKind::Middle);
+            painter.circle_stroke(pos2(c.x - s * 0.28, c.y - s * 0.22), s * 0.15, thin);
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(r.left() + s * 0.10, r.bottom() - s * 0.22),
+                    pos2(c.x - s * 0.12, c.y + s * 0.08),
+                    pos2(c.x + s * 0.08, c.y + s * 0.28),
+                    pos2(c.x + s * 0.30, c.y + s * 0.02),
+                    pos2(r.right() - s * 0.10, r.bottom() - s * 0.22),
+                ],
+                thin,
+            ));
+        }
+        Icon::FileDoc => {
+            let r = Rect::from_center_size(c, vec2(s * 1.18, s * 1.48));
+            let fold = s * 0.40;
+            let page = vec![
+                pos2(r.left(), r.top()),
+                pos2(r.right() - fold, r.top()),
+                pos2(r.right(), r.top() + fold),
+                pos2(r.right(), r.bottom()),
+                pos2(r.left(), r.bottom()),
+            ];
+            painter.add(egui::Shape::closed_line(page, thin));
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(r.right() - fold, r.top()),
+                    pos2(r.right() - fold, r.top() + fold),
+                    pos2(r.right(), r.top() + fold),
+                ],
+                thin,
+            ));
         }
     }
 }
@@ -984,7 +1052,7 @@ fn draw_model_chip(
 }
 
 fn draw_doc_chip(ui: &mut egui::Ui, icon: Icon, label: &str, active: bool) -> egui::Response {
-    let font = FontId::proportional(13.0);
+    let font = FontId::new(13.0, semibold_family());
     let text_size = ui
         .painter()
         .layout_no_wrap(label.to_string(), font.clone(), TEXT)
@@ -1010,7 +1078,7 @@ fn draw_doc_chip(ui: &mut egui::Ui, icon: Icon, label: &str, active: bool) -> eg
     let color = if active || resp.hovered() {
         Color32::WHITE
     } else {
-        TEXT_DIM
+        TEXT
     };
     let galley = ui.painter().layout_no_wrap(label.to_string(), font, color);
     paint_icon(
@@ -2188,27 +2256,34 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
             |ui| {
                 egui::Frame::new()
                     .fill(COMPOSER)
-                    .stroke(Stroke::new(1.0, COMPOSER_BORDER))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(50, 50, 48)))
                     .corner_radius(18.0)
-                    .inner_margin(egui::Margin::symmetric(16, 13))
+                    .inner_margin(egui::Margin::symmetric(14, 11))
                     .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
                         ui.set_width(ui.available_width());
                         ui.add(
                             egui::TextEdit::multiline(&mut self.composer_text)
                                 .id(composer_id)
                                 .frame(egui::Frame::NONE)
-                                .hint_text(hint)
+                                .hint_text(RichText::new(hint).color(Color32::from_rgb(122, 122, 118)))
                                 .font(FontId::proportional(BODY_SIZE))
-                                .desired_rows(2)
+                                .desired_rows(1)
                                 .desired_width(f32::INFINITY),
                         );
-                        ui.add_space(10.0);
+                        ui.add_space(16.0);
                         ui.horizontal(|ui| {
                             let (plus_rect, plus_resp) =
-                                ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
-                            if plus_resp.hovered() {
-                                ui.painter().rect_filled(plus_rect, 15.0, ROW_HOVER);
-                            }
+                                ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+                            ui.painter().rect_filled(
+                                plus_rect,
+                                14.0,
+                                if plus_resp.hovered() {
+                                    Color32::from_rgb(66, 66, 64)
+                                } else {
+                                    Color32::from_rgb(52, 52, 50)
+                                },
+                            );
                             paint_icon(
                                 ui.painter(),
                                 Rect::from_center_size(plus_rect.center(), vec2(13.5, 13.5)),
@@ -2216,9 +2291,13 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
                                 TEXT,
                             );
                             ui.add_space(8.0);
-                            draw_icon(ui, Icon::Shield, 14.0, TEXT_DIM);
+                            draw_icon(ui, Icon::Shield, 14.0, TEXT);
                             ui.add_space(2.0);
-                            ui.label(RichText::new(access_label).size(13.0).color(TEXT_DIM));
+                            ui.label(
+                                RichText::new(access_label)
+                                    .font(FontId::new(13.0, semibold_family()))
+                                    .color(TEXT),
+                            );
                             draw_icon(ui, Icon::ChevronDown, 11.0, MUTED);
 
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -2465,7 +2544,7 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
         let mut total_w = 0.0_f32;
         for (i, (text, has_db)) in parts.iter().enumerate() {
             if i > 0 {
-                total_w += sep_w;
+                total_w += if *has_db { 16.0 } else { sep_w };
             }
             if *has_db {
                 total_w += 12.5 + 4.0;
@@ -2477,7 +2556,11 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
             ui.add_space(((width - total_w) * 0.5).max(0.0));
             for (i, (text, has_db)) in parts.iter().enumerate() {
                 if i > 0 {
-                    ui.label(RichText::new(sep).size(11.5).color(MUTED));
+                    if *has_db {
+                        ui.add_space(16.0);
+                    } else {
+                        ui.label(RichText::new(sep).size(11.5).color(MUTED));
+                    }
                 }
                 if *has_db {
                     draw_icon(ui, Icon::Database, 12.5, MUTED);
@@ -2538,10 +2621,11 @@ impl eframe::App for DshApp {
                             vec2(width, 0.0),
                             egui::Layout::top_down(egui::Align::Min),
                             |ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
                                 self.chat_doc_chips_row(ui, width);
-                                ui.add_space(6.0);
+                                ui.add_space(4.0);
                                 self.composer(ui, width, true);
-                                ui.add_space(6.0);
+                                ui.add_space(7.0);
                                 self.telemetry_bar(ui, width);
                             },
                         );
@@ -3245,7 +3329,7 @@ fn render_message_clean(
 
 fn render_assistant_footer(ui: &mut egui::Ui, message: &ChatMessage, copy_text: &str) {
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.spacing_mut().item_spacing.x = 8.0;
         if icon_button(ui, Icon::Copy, 13.5, MUTED)
             .on_hover_text("Копировать ответ")
             .clicked()
@@ -3257,6 +3341,7 @@ fn render_assistant_footer(ui: &mut egui::Ui, message: &ChatMessage, copy_text: 
         let _ = icon_button(ui, Icon::Branch, 13.5, MUTED);
         ui.add_space(6.0);
         if let Some(tokens) = message.usage_tokens {
+            ui.add_space(12.0);
             draw_icon(ui, Icon::Database, 12.5, MUTED);
             ui.add_space(3.0);
             ui.label(
@@ -3309,197 +3394,31 @@ fn parse_list_line(raw_line: &str) -> Option<(usize, ListMarker, &str)> {
     }
 }
 
-fn render_markdown(ui: &mut egui::Ui, text: &str) {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut in_code_block = false;
-    let mut code_lines: Vec<&str> = Vec::new();
-    let mut prev_was_list = false;
-
-    for (idx, raw_line) in lines.iter().enumerate() {
-        let trimmed_end = raw_line.trim_end();
-        let trimmed_start = trimmed_end.trim_start();
-
-        if trimmed_start.starts_with("```") {
-            prev_was_list = false;
-            if in_code_block {
-                let code = code_lines.join("\n");
-                egui::Frame::new()
-                    .fill(CODE_BG)
-                    .corner_radius(8.0)
-                    .inner_margin(egui::Margin::symmetric(12, 8))
-                    .show(ui, |ui| {
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(code)
-                                    .monospace()
-                                    .size(13.0)
-                                    .color(Color32::from_rgb(224, 228, 236)),
-                            )
-                            .wrap(),
-                        );
-                    });
-                ui.add_space(6.0);
-                code_lines.clear();
-                in_code_block = false;
-            } else {
-                in_code_block = true;
-            }
-            continue;
-        }
-
-        if in_code_block {
-            code_lines.push(trimmed_end);
-            continue;
-        }
-
-        if trimmed_start.is_empty() {
-            let next_is_list = lines[idx + 1..]
-                .iter()
-                .find(|l| !l.trim().is_empty())
-                .is_some_and(|l| parse_list_line(l).is_some());
-            // Не раздуваем «loose» списки пустыми строками между пунктами
-            if !(prev_was_list && next_is_list) {
-                ui.add_space(7.0);
-            }
-            continue;
-        }
-
-        if matches!(trimmed_start, "---" | "***" | "___") {
-            prev_was_list = false;
-            ui.add_space(6.0);
-            let (rect, _) =
-                ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-            ui.painter().line_segment(
-                [
-                    pos2(rect.left(), rect.center().y),
-                    pos2(rect.right(), rect.center().y),
-                ],
-                Stroke::new(1.0, BORDER),
-            );
-            ui.add_space(6.0);
-            continue;
-        }
-
-        if let Some((level, heading)) = parse_heading(trimmed_start) {
-            prev_was_list = false;
-            ui.add_space(if level <= 2 { 10.0 } else { 7.0 });
-            let size = match level {
-                1 => 20.0,
-                2 => 18.0,
-                _ => 15.5,
-            };
-            ui.add(
-                egui::Label::new(
-                    RichText::new(heading)
-                        .font(FontId::new(size, semibold_family()))
-                        .color(Color32::WHITE),
-                )
-                .wrap(),
-            );
-            ui.add_space(4.0);
-            continue;
-        }
-
-        if let Some((level, marker, content)) = parse_list_line(raw_line) {
-            let indent = 12.0 + level as f32 * 18.0;
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                ui.add_space(indent);
-                match marker {
-                    ListMarker::Bullet => {
-                        let (mrect, _) =
-                            ui.allocate_exact_size(vec2(15.0, BODY_LINE_HEIGHT), Sense::hover());
-                        let center = pos2(mrect.left() + 3.5, mrect.top() + BODY_LINE_HEIGHT * 0.5);
-                        if level == 0 {
-                            ui.painter().circle_filled(center, 2.2, TEXT_DIM);
-                        } else {
-                            ui.painter()
-                                .circle_stroke(center, 2.1, Stroke::new(1.1, TEXT_DIM));
-                        }
-                    }
-                    ListMarker::Number(num) => {
-                        let mut mjob = LayoutJob::default();
-                        append_inline_text(
-                            &mut mjob,
-                            &num,
-                            FontId::proportional(BODY_SIZE),
-                            TEXT_DIM,
-                            Color32::TRANSPARENT,
-                        );
-                        let mgalley = ui.painter().layout_job(mjob);
-                        let slot_w = 19.0_f32.max(mgalley.size().x + 5.0);
-                        let (mrect, _) =
-                            ui.allocate_exact_size(vec2(slot_w, BODY_LINE_HEIGHT), Sense::hover());
-                        ui.painter().galley(
-                            pos2(
-                                mrect.left(),
-                                mrect.top() + (BODY_LINE_HEIGHT - mgalley.size().y) * 0.5,
-                            ),
-                            mgalley,
-                            TEXT_DIM,
-                        );
-                    }
-                }
-                let text_w = ui.available_width().max(80.0);
-                ui.allocate_ui_with_layout(
-                    vec2(text_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| render_inline_line(ui, content, BODY_SIZE),
-                );
-            });
-            ui.add_space(1.5);
-            prev_was_list = true;
-        } else {
-            prev_was_list = false;
-            render_inline_line(ui, trimmed_end, BODY_SIZE);
-            ui.add_space(5.0);
-        }
+fn link_icon(label: &str, url: &str) -> Option<Icon> {
+    let strip = |s: &str| s.split(['?', '#']).next().unwrap_or(s).to_ascii_lowercase();
+    let u = strip(url);
+    let l = strip(label);
+    if u.contains("github.com") {
+        return Some(Icon::Github);
     }
-
-    if in_code_block && !code_lines.is_empty() {
-        let code = code_lines.join("\n");
-        egui::Frame::new()
-            .fill(CODE_BG)
-            .corner_radius(8.0)
-            .inner_margin(egui::Margin::symmetric(12, 8))
-            .show(ui, |ui| {
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(code)
-                            .monospace()
-                            .size(13.0)
-                            .color(Color32::from_rgb(224, 228, 236)),
-                    )
-                    .wrap(),
-                );
-            });
+    if [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".bmp"]
+        .iter()
+        .any(|ext| l.ends_with(ext) || u.ends_with(ext))
+    {
+        return Some(Icon::Image);
     }
-}
-
-fn parse_heading(line: &str) -> Option<(usize, &str)> {
-    let hashes = line.bytes().take_while(|&b| b == b'#').count();
-    if (1..=6).contains(&hashes) {
-        let rest = &line[hashes..];
-        rest.strip_prefix(' ').map(|text| (hashes, text.trim()))
-    } else {
-        None
+    if [".exe", ".zip", ".pdf", ".rs", ".toml", ".md", ".txt", ".json", ".csv", ".docx", ".xlsx"]
+        .iter()
+        .any(|ext| l.ends_with(ext) || u.ends_with(ext))
+        || u.starts_with("file://")
+    {
+        return Some(Icon::FileDoc);
     }
-}
-
-fn parse_numbered_item(line: &str) -> Option<(String, &str)> {
-    let dot = line.find(". ")?;
-    if dot == 0 || dot > 3 {
-        return None;
-    }
-    let num = &line[..dot];
-    if num.bytes().all(|b| b.is_ascii_digit()) {
-        Some((format!("{num}."), &line[dot + 2..]))
-    } else {
-        None
-    }
+    None
 }
 
 fn parse_inline_spans<'a>(input: &'a str) -> Vec<InlineSpan<'a>> {
+    let bytes = input.as_bytes();
     let mut spans = Vec::new();
     let mut plain_start = 0usize;
     let mut i = 0usize;
@@ -3513,8 +3432,45 @@ fn parse_inline_spans<'a>(input: &'a str) -> Vec<InlineSpan<'a>> {
         }
     };
 
-    while i < input.len() {
+    while i < bytes.len() {
         let rest = &input[i..];
+        if bytes[i] == b'`' {
+            // CommonMark: N открывающих ` закрываются ровно N бэктиками
+            let run_len = bytes[i..].iter().take_while(|&&b| b == b'`').count();
+            let mut j = i + run_len;
+            let mut matched_end = None;
+            while j < bytes.len() {
+                if bytes[j] == b'`' {
+                    let close_len = bytes[j..].iter().take_while(|&&b| b == b'`').count();
+                    if close_len == run_len {
+                        matched_end = Some(j);
+                        break;
+                    }
+                    j += close_len;
+                } else {
+                    j += 1;
+                }
+            }
+            if let Some(end) = matched_end {
+                let mut code = &input[i + run_len..end];
+                if code.len() >= 2
+                    && code.starts_with(' ')
+                    && code.ends_with(' ')
+                    && code.bytes().any(|b| b != b' ')
+                {
+                    code = &code[1..code.len() - 1];
+                }
+                if !code.is_empty() {
+                    flush(&mut spans, plain_start, i);
+                    spans.push(InlineSpan::Code(code));
+                    i = end + run_len;
+                    plain_start = i;
+                    continue;
+                }
+            }
+            i += run_len;
+            continue;
+        }
         if rest.starts_with('[') {
             if let Some(cb) = rest.find("](") {
                 if let Some(cp) = rest[cb + 2..].find(')') {
@@ -3527,14 +3483,6 @@ fn parse_inline_spans<'a>(input: &'a str) -> Vec<InlineSpan<'a>> {
                     plain_start = i;
                     continue;
                 }
-            }
-        } else if rest.starts_with('`') {
-            if let Some(end) = rest[1..].find('`') {
-                flush(&mut spans, plain_start, i);
-                spans.push(InlineSpan::Code(&rest[1..1 + end]));
-                i += 1 + end + 1;
-                plain_start = i;
-                continue;
             }
         } else if rest.starts_with("***") {
             if let Some(end) = rest[3..].find("***") {
@@ -3610,8 +3558,7 @@ fn render_inline_line(ui: &mut egui::Ui, input: &str, size: f32) {
         for span in spans {
             if let InlineSpan::Text { text, bold, italic } = span {
                 let (font_id, color) = match (bold, italic) {
-                    (true, true) => (FontId::new(size, semibold_family()), Color32::from_rgb(246, 247, 250)),
-                    (true, false) => (FontId::new(size, semibold_family()), Color32::from_rgb(246, 247, 250)),
+                    (true, _) => (FontId::new(size, semibold_family()), Color32::from_rgb(246, 247, 250)),
                     (false, true) => (FontId::new(size, italic_family()), TEXT),
                     (false, false) => (FontId::proportional(size), TEXT),
                 };
@@ -3623,7 +3570,7 @@ fn render_inline_line(ui: &mut egui::Ui, input: &str, size: f32) {
     }
 
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         for span in spans {
             match span {
                 InlineSpan::Text { text, bold, italic } => {
@@ -3640,37 +3587,274 @@ fn render_inline_line(ui: &mut egui::Ui, input: &str, size: f32) {
                     }
                 }
                 InlineSpan::Code(code) => {
-                    egui::Frame::new()
-                        .fill(CODE_BG)
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(62, 62, 60)))
-                        .corner_radius(4.0)
-                        .inner_margin(egui::Margin::symmetric(5, 1))
-                        .show(ui, |ui| {
-                            ui.label(
-                                RichText::new(code)
-                                    .monospace()
-                                    .size(size - 1.5)
-                                    .color(Color32::from_rgb(228, 232, 238)),
-                            );
-                        });
+                    // Рисуем плашку в слоте точной высоты BODY_LINE_HEIGHT — ровная базовая линия без Frame-скачка
+                    let code_font = FontId::proportional(size - 1.5);
+                    let code_color = Color32::from_rgb(228, 230, 232);
+                    let cg = ui.painter().layout_no_wrap(code.to_string(), code_font, code_color);
+                    let pad_x = 5.0_f32;
+                    let pill_w = cg.size().x + pad_x * 2.0;
+                    let pill_h = 19.0_f32;
+                    let (slot, _) = ui.allocate_exact_size(vec2(pill_w + 2.0, BODY_LINE_HEIGHT), Sense::hover());
+                    let pill_rect = Rect::from_center_size(slot.center(), vec2(pill_w, pill_h));
+                    ui.painter().rect(
+                        pill_rect,
+                        4.0,
+                        Color32::from_rgb(44, 44, 43),
+                        Stroke::new(1.0, Color32::from_rgb(54, 54, 52)),
+                        StrokeKind::Inside,
+                    );
+                    ui.painter().galley(
+                        pos2(
+                            pill_rect.left() + pad_x,
+                            pill_rect.center().y - cg.size().y * 0.5 - 0.5,
+                        ),
+                        cg,
+                        code_color,
+                    );
                 }
                 InlineSpan::Link { label, url } => {
+                    let mut hovered = false;
+                    let mut clicked = false;
+                    if let Some(icon) = link_icon(label, url) {
+                        let (icon_slot, icon_resp) =
+                            ui.allocate_exact_size(vec2(17.0, BODY_LINE_HEIGHT), Sense::click());
+                        paint_icon(
+                            ui.painter(),
+                            Rect::from_center_size(
+                                pos2(icon_slot.left() + 6.5, icon_slot.center().y),
+                                vec2(13.0, 13.0),
+                            ),
+                            icon,
+                            ACCENT,
+                        );
+                        hovered |= icon_resp.hovered();
+                        clicked |= icon_resp.clicked();
+                    }
                     for chunk in split_word_tokens(label) {
                         let mut j = LayoutJob::default();
                         append_inline_text(&mut j, chunk, FontId::proportional(size), ACCENT, Color32::TRANSPARENT);
                         let g = ui.painter().layout_job(j);
                         let resp = ui.add(egui::Label::new(g).sense(Sense::click()));
-                        if resp.hovered() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                        }
-                        if resp.clicked() && url.starts_with("http") {
-                            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-                        }
+                        hovered |= resp.hovered();
+                        clicked |= resp.clicked();
+                    }
+                    if hovered {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    if clicked && url.starts_with("http") {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                     }
                 }
             }
         }
     });
+}
+
+fn render_markdown(ui: &mut egui::Ui, text: &str) {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum PrevBlock {
+        None,
+        Heading,
+        List,
+        Paragraph,
+        Other,
+    }
+
+    let lines: Vec<&str> = text.lines().collect();
+    let mut in_code_block = false;
+    let mut code_lines: Vec<&str> = Vec::new();
+    let mut prev = PrevBlock::None;
+
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+
+        for (idx, raw_line) in lines.iter().enumerate() {
+            let trimmed_end = raw_line.trim_end();
+            let trimmed_start = trimmed_end.trim_start();
+
+            if trimmed_start.starts_with("```") {
+                if in_code_block {
+                    let code = code_lines.join("\n");
+                    egui::Frame::new()
+                        .fill(CODE_BG)
+                        .corner_radius(8.0)
+                        .inner_margin(egui::Margin::symmetric(12, 8))
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(code)
+                                        .monospace()
+                                        .size(13.0)
+                                        .color(Color32::from_rgb(224, 228, 236)),
+                                )
+                                .wrap(),
+                            );
+                        });
+                    ui.add_space(8.0);
+                    code_lines.clear();
+                    in_code_block = false;
+                    prev = PrevBlock::Other;
+                } else {
+                    in_code_block = true;
+                }
+                continue;
+            }
+
+            if in_code_block {
+                code_lines.push(trimmed_end);
+                continue;
+            }
+
+            if trimmed_start.is_empty() {
+                let next_is_list = lines[idx + 1..]
+                    .iter()
+                    .find(|l| !l.trim().is_empty())
+                    .is_some_and(|l| parse_list_line(l).is_some());
+                if prev == PrevBlock::List && !next_is_list {
+                    ui.add_space(5.0);
+                } else if prev == PrevBlock::Paragraph {
+                    ui.add_space(3.0);
+                }
+                continue;
+            }
+
+            if matches!(trimmed_start, "---" | "***" | "___") {
+                ui.add_space(6.0);
+                let (rect, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+                ui.painter().line_segment(
+                    [pos2(rect.left(), rect.center().y), pos2(rect.right(), rect.center().y)],
+                    Stroke::new(1.0, BORDER),
+                );
+                ui.add_space(8.0);
+                prev = PrevBlock::Other;
+                continue;
+            }
+
+            if let Some((level, heading)) = parse_heading(trimmed_start) {
+                if prev != PrevBlock::None {
+                    ui.add_space(if level <= 2 { 14.0 } else { 10.0 });
+                }
+                let size = match level {
+                    1 => 20.0,
+                    2 => 18.0,
+                    _ => 15.5,
+                };
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(heading)
+                            .font(FontId::new(size, semibold_family()))
+                            .color(Color32::WHITE),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(8.0);
+                prev = PrevBlock::Heading;
+                continue;
+            }
+
+            if let Some((level, marker, content)) = parse_list_line(raw_line) {
+                let indent = if level == 0 {
+                    2.0
+                } else {
+                    20.0 + (level - 1) as f32 * 18.0
+                };
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.add_space(indent);
+                    match marker {
+                        ListMarker::Bullet => {
+                            let (mrect, _) =
+                                ui.allocate_exact_size(vec2(14.0, BODY_LINE_HEIGHT), Sense::hover());
+                            let center = pos2(mrect.left() + 5.0, mrect.top() + BODY_LINE_HEIGHT * 0.5);
+                            if level == 0 {
+                                ui.painter().circle_filled(center, 2.0, TEXT_DIM);
+                            } else {
+                                ui.painter()
+                                    .circle_stroke(center, 2.2, Stroke::new(1.15, TEXT_DIM));
+                            }
+                        }
+                        ListMarker::Number(num) => {
+                            let mut mjob = LayoutJob::default();
+                            append_inline_text(
+                                &mut mjob,
+                                &num,
+                                FontId::proportional(BODY_SIZE),
+                                TEXT_DIM,
+                                Color32::TRANSPARENT,
+                            );
+                            let mgalley = ui.painter().layout_job(mjob);
+                            let slot_w = 19.0_f32.max(mgalley.size().x + 5.0);
+                            let (mrect, _) =
+                                ui.allocate_exact_size(vec2(slot_w, BODY_LINE_HEIGHT), Sense::hover());
+                            ui.painter().galley(
+                                pos2(
+                                    mrect.left(),
+                                    mrect.top() + (BODY_LINE_HEIGHT - mgalley.size().y) * 0.5,
+                                ),
+                                mgalley,
+                                TEXT_DIM,
+                            );
+                        }
+                    }
+                    let text_w = ui.available_width().max(80.0);
+                    ui.allocate_ui_with_layout(
+                        vec2(text_w, 0.0),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| render_inline_line(ui, content, BODY_SIZE),
+                    );
+                });
+                ui.add_space(5.5);
+                prev = PrevBlock::List;
+            } else {
+                render_inline_line(ui, trimmed_end, BODY_SIZE);
+                ui.add_space(6.0);
+                prev = PrevBlock::Paragraph;
+            }
+        }
+
+        if in_code_block && !code_lines.is_empty() {
+            let code = code_lines.join("\n");
+            egui::Frame::new()
+                .fill(CODE_BG)
+                .corner_radius(8.0)
+                .inner_margin(egui::Margin::symmetric(12, 8))
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(code)
+                                .monospace()
+                                .size(13.0)
+                                .color(Color32::from_rgb(224, 228, 236)),
+                        )
+                        .wrap(),
+                    );
+                });
+        }
+    });
+}
+
+fn parse_heading(line: &str) -> Option<(usize, &str)> {
+    let hashes = line.bytes().take_while(|&b| b == b'#').count();
+    if (1..=6).contains(&hashes) {
+        let rest = &line[hashes..];
+        rest.strip_prefix(' ').map(|text| (hashes, text.trim()))
+    } else {
+        None
+    }
+}
+
+fn parse_numbered_item(line: &str) -> Option<(String, &str)> {
+    let dot = line.find(". ")?;
+    if dot == 0 || dot > 3 {
+        return None;
+    }
+    let num = &line[..dot];
+    if num.bytes().all(|b| b.is_ascii_digit()) {
+        Some((format!("{num}."), &line[dot + 2..]))
+    } else {
+        None
+    }
 }
 
 fn append_inline_text(
