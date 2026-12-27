@@ -103,6 +103,73 @@ enum Icon {
     Branch,
 }
 
+enum CaptionIcon {
+    Minimize,
+    Maximize,
+    Restore,
+    Close,
+}
+
+fn paint_caption_icon(painter: &egui::Painter, rect: Rect, icon: CaptionIcon, color: Color32) {
+    let ppp = painter.ctx().pixels_per_point();
+    let stroke_px = (1.0 * ppp).round().max(1.0);
+    let sw = stroke_px / ppp;
+    let snap_edge = |v: f32| (v * ppp).round() / ppp;
+    let snap_line = |v: f32| {
+        if (stroke_px as i32) % 2 == 0 {
+            (v * ppp).round() / ppp
+        } else {
+            ((v * ppp - 0.5).round() + 0.5) / ppp
+        }
+    };
+
+    let c = rect.center();
+    let total = (10.0 * ppp).round() / ppp;
+    let x0 = snap_edge(c.x - total * 0.5);
+    let y0 = snap_edge(c.y - total * 0.5);
+    let x1 = x0 + total;
+    let y1 = y0 + total;
+
+    match icon {
+        CaptionIcon::Minimize => {
+            let ym = snap_line(c.y);
+            painter.rect_filled(
+                Rect::from_min_max(pos2(x0, ym - sw * 0.5), pos2(x1, ym + sw * 0.5)),
+                0.0,
+                color,
+            );
+        }
+        CaptionIcon::Maximize => {
+            painter.rect_stroke(
+                Rect::from_min_max(pos2(x0, y0), pos2(x1, y1)),
+                0.0,
+                Stroke::new(sw, color),
+                StrokeKind::Inside,
+            );
+        }
+        CaptionIcon::Restore => {
+            let off = (2.0 * ppp).round().max(2.0) / ppp;
+            let box_s = total - off;
+            let front = Rect::from_min_size(pos2(x0, y0 + off), vec2(box_s, box_s));
+            let back = front.translate(vec2(off, -off));
+
+            // Задний квадрат — 4 прямоугольные грани без заливки фоном (работает и на hover)
+            painter.rect_filled(Rect::from_min_max(back.min, pos2(back.left() + sw, front.top() + sw)), 0.0, color);
+            painter.rect_filled(Rect::from_min_max(back.min, pos2(back.right(), back.top() + sw)), 0.0, color);
+            painter.rect_filled(Rect::from_min_max(pos2(back.right() - sw, back.top()), back.max), 0.0, color);
+            painter.rect_filled(Rect::from_min_max(pos2(front.right() - sw, back.bottom() - sw), back.max), 0.0, color);
+
+            // Передний квадрат
+            painter.rect_stroke(front, 0.0, Stroke::new(sw, color), StrokeKind::Inside);
+        }
+        CaptionIcon::Close => {
+            let st = Stroke::new(sw, color);
+            painter.line_segment([pos2(x0, y0), pos2(x1, y1)], st);
+            painter.line_segment([pos2(x0, y1), pos2(x1, y0)], st);
+        }
+    }
+}
+
 fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let c = rect.center();
     let s = rect.width().min(rect.height()) * 0.5;
@@ -543,10 +610,29 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             );
         }
         Icon::SidebarPanel => {
-            let r = Rect::from_center_size(c, vec2(s * 1.66, s * 1.44));
-            painter.rect_stroke(r, 2.6, thin, StrokeKind::Inside);
-            let split_x = r.left() + r.width() * 0.36;
-            painter.line_segment([pos2(split_x, r.top()), pos2(split_x, r.bottom())], thin);
+            // Острый прямоугольник с узкой правой колонкой (под правый сайдбар)
+            let ppp = painter.ctx().pixels_per_point();
+            let stroke_px = (1.0 * ppp).round().max(1.0);
+            let sw = stroke_px / ppp;
+            let snap_edge = |v: f32| (v * ppp).round() / ppp;
+
+            let w = (13.0 * ppp).round() / ppp;
+            let h = (12.0 * ppp).round() / ppp;
+            let rect = Rect::from_min_size(
+                pos2(snap_edge(c.x - w * 0.5), snap_edge(c.y - h * 0.5)),
+                vec2(w, h),
+            );
+
+            painter.rect_stroke(rect, 0.0, Stroke::new(sw, color), StrokeKind::Inside);
+
+            // Вертикальная перегородка на ~28–30% от правого края (остаётся узкая полоска справа)
+            let right_pane = (w * 0.30 * ppp).round().max(stroke_px * 3.0) / ppp;
+            let div_x = snap_edge(rect.right() - right_pane);
+            painter.rect_filled(
+                Rect::from_min_max(pos2(div_x, rect.top()), pos2(div_x + sw, rect.bottom())),
+                0.0,
+                color,
+            );
         }
         Icon::ArrowUp => {
             let h = s * 0.56;
@@ -985,8 +1071,8 @@ fn boxed_icon_button(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) -
     response
 }
 
-fn window_control_button(ui: &mut egui::Ui, icon: Icon, is_close: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(42.0, TOP_BAR_HEIGHT), Sense::click());
+fn window_control_button(ui: &mut egui::Ui, icon: CaptionIcon, is_close: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(46.0, TOP_BAR_HEIGHT), Sense::click());
     if response.hovered() {
         let hover_bg = if is_close {
             Color32::from_rgb(196, 43, 28)
@@ -995,10 +1081,14 @@ fn window_control_button(ui: &mut egui::Ui, icon: Icon, is_close: bool) -> egui:
         };
         ui.painter().rect_filled(rect, 0.0, hover_bg);
     }
-    let color = if response.hovered() { TEXT } else { MUTED };
-    paint_icon(
+    let color = if response.hovered() {
+        Color32::WHITE
+    } else {
+        Color32::from_rgb(235, 235, 235)
+    };
+    paint_caption_icon(
         ui.painter(),
-        Rect::from_center_size(rect.center(), vec2(12.5, 12.5)),
+        rect,
         icon,
         color,
     );
@@ -1464,14 +1554,19 @@ impl DshApp {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
-                if window_control_button(ui, Icon::Close, true).clicked() {
+                if window_control_button(ui, CaptionIcon::Close, true).clicked() {
                     ui.send_viewport_cmd(ViewportCommand::Close);
                 }
-                if window_control_button(ui, Icon::Maximize, false).clicked() {
-                    let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+                let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+                let restore_icon = if maximized {
+                    CaptionIcon::Restore
+                } else {
+                    CaptionIcon::Maximize
+                };
+                if window_control_button(ui, restore_icon, false).clicked() {
                     ui.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
                 }
-                if window_control_button(ui, Icon::Minimize, false).clicked() {
+                if window_control_button(ui, CaptionIcon::Minimize, false).clicked() {
                     ui.send_viewport_cmd(ViewportCommand::Minimized(true));
                 }
             });
@@ -2368,9 +2463,11 @@ impl eframe::App for DshApp {
         self.poll_chat(ui.ctx());
         egui::Panel::top("menu_bar")
             .exact_size(TOP_BAR_HEIGHT)
+            .show_separator_line(false)
             .frame(
                 egui::Frame::new()
-                    .fill(SIDEBAR)
+                    .fill(BG)
+                    .stroke(Stroke::NONE)
                     .inner_margin(egui::Margin::symmetric(4, 2)),
             )
             .show(ui, |ui| self.menu_bar(ui));
