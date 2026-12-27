@@ -34,6 +34,7 @@ const CARD_USER: Color32 = Color32::from_rgb(40, 40, 39);
 const CARD_ENV: Color32 = Color32::from_rgb(31, 31, 30);
 const CODE_BG: Color32 = Color32::from_rgb(46, 46, 45);
 const ACCENT: Color32 = Color32::from_rgb(96, 152, 238);
+const REASONING_ACCENT: Color32 = Color32::from_rgb(132, 154, 255);
 const FOLDER_ACTIVE: Color32 = Color32::from_rgb(96, 156, 240);
 const BADGE_BG: Color32 = Color32::from_rgb(48, 57, 71);
 const BADGE_BORDER: Color32 = Color32::from_rgb(68, 79, 96);
@@ -1982,6 +1983,7 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
                                             || !live_text.is_empty()
                                             || !live_reasoning.is_empty()
                                         {
+                                            render_analysis_header(ui);
                                             if !live_reasoning.is_empty() {
                                                 render_reasoning_block(
                                                     ui,
@@ -2875,6 +2877,24 @@ fn truncate_to_width(painter: &egui::Painter, text: &str, font: FontId, max_widt
     }
 }
 
+fn render_analysis_header(ui: &mut egui::Ui) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        draw_icon(ui, Icon::ModeAgent, 13.0, MUTED);
+        ui.label(RichText::new("Анализ запроса").size(13.0).color(MUTED));
+    });
+    ui.add_space(8.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().line_segment(
+        [
+            pos2(rect.left(), rect.center().y),
+            pos2(rect.right(), rect.center().y),
+        ],
+        Stroke::new(1.0, BORDER),
+    );
+    ui.add_space(10.0);
+}
+
 fn render_reasoning_block(
     ui: &mut egui::Ui,
     id: &str,
@@ -2888,19 +2908,19 @@ fn render_reasoning_block(
     if resp.hovered() {
         ui.painter().rect_filled(rect, 6.0, ROW_HOVER);
     }
-    let color = if resp.hovered() { TEXT } else { TEXT_DIM };
+    let color = if resp.hovered() {
+        Color32::from_rgb(170, 186, 255)
+    } else {
+        REASONING_ACCENT
+    };
     paint_icon(
         ui.painter(),
         Rect::from_center_size(
             pos2(rect.left() + 10.0, rect.center().y),
-            vec2(12.0, 12.0),
+            vec2(13.0, 13.0),
         ),
-        if open {
-            Icon::ChevronDown
-        } else {
-            Icon::ChevronRight
-        },
-        MUTED,
+        Icon::Sparkle,
+        color,
     );
     let label = if is_streaming {
         format!("{title}…")
@@ -2927,14 +2947,17 @@ fn render_reasoning_block(
     }
     if open {
         ui.add_space(4.0);
-        ui.add(
-            egui::Label::new(
-                RichText::new(truncate(text, 8_000))
-                    .size(13.0)
-                    .color(MUTED),
-            )
-            .wrap(),
-        );
+        ui.horizontal(|ui| {
+            ui.add_space(24.0);
+            ui.add(
+                egui::Label::new(
+                    RichText::new(truncate(text, 8_000))
+                        .size(13.0)
+                        .color(MUTED),
+                )
+                .wrap(),
+            );
+        });
         ui.add_space(4.0);
     }
 }
@@ -3054,6 +3077,13 @@ fn render_message_clean(
                             });
                         ui.add_space(4.0);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if icon_button(ui, Icon::Copy, 12.0, MUTED)
+                                .on_hover_text("Копировать сообщение")
+                                .clicked()
+                            {
+                                ui.ctx().copy_text(text.clone());
+                            }
+                            ui.add_space(4.0);
                             ui.label(
                                 RichText::new(format_local_hm(message.time_ms))
                                     .size(11.0)
@@ -3065,6 +3095,13 @@ fn render_message_clean(
             });
         }
         Role::Assistant | Role::System => {
+            let has_text = message
+                .blocks
+                .iter()
+                .any(|block| matches!(block, MessageBlock::Text(_)));
+            if has_text && message.role == Role::Assistant {
+                render_analysis_header(ui);
+            }
             let mut has_text_block = false;
             let mut copy_parts = Vec::new();
             for (block_index, block) in message.blocks.iter().enumerate() {
@@ -3193,7 +3230,7 @@ fn render_assistant_footer(ui: &mut egui::Ui, message: &ChatMessage, copy_text: 
             );
             ui.add_space(4.0);
         }
-        let ts = format_local_short(message.time_ms);
+        let ts = format_local_hm(message.time_ms);
         if !ts.is_empty() {
             ui.label(RichText::new(ts).size(11.5).color(MUTED));
         }
@@ -3407,7 +3444,8 @@ fn append_inline_markdown(job: &mut LayoutJob, input: &str, size: f32) {
         let next_triple = rest.find("***");
         let next_bold = rest.find("**");
         let next_italic = rest.find('*');
-        let min_pos = [next_code, next_triple, next_bold, next_italic]
+        let next_link = rest.find('[');
+        let min_pos = [next_code, next_triple, next_bold, next_italic, next_link]
             .into_iter()
             .flatten()
             .min();
@@ -3432,7 +3470,30 @@ fn append_inline_markdown(job: &mut LayoutJob, input: &str, size: f32) {
             rest = &rest[pos..];
             continue;
         }
-        if rest.starts_with("***") {
+        if rest.starts_with('[') {
+            if let Some(close_bracket) = rest.find("](") {
+                if let Some(close_paren) = rest[close_bracket + 2..].find(')') {
+                    let label = &rest[1..close_bracket];
+                    append_inline_text(
+                        job,
+                        label,
+                        FontId::proportional(size),
+                        Color32::from_rgb(122, 162, 255),
+                        Color32::TRANSPARENT,
+                    );
+                    rest = &rest[close_bracket + 2 + close_paren + 1..];
+                    continue;
+                }
+            }
+            append_inline_text(
+                job,
+                rest,
+                FontId::proportional(size),
+                TEXT,
+                Color32::TRANSPARENT,
+            );
+            break;
+        } else if rest.starts_with("***") {
             if let Some(end) = rest[3..].find("***") {
                 append_inline_text(
                     job,
@@ -3683,6 +3744,7 @@ fn format_local_hm(time_ms: i64) -> String {
     }
 }
 
+#[allow(dead_code)]
 fn format_local_short(time_ms: i64) -> String {
     match local_time_parts(time_ms) {
         Some((_, month, day, minutes)) => {
