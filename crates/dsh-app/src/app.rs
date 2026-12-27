@@ -77,6 +77,7 @@ enum Icon {
     Plus,
     NewChat,
     Folder,
+    FolderOpen,
     FolderPlus,
     ChevronDown,
     ChevronRight,
@@ -112,7 +113,7 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Grid => {
             let st = Stroke::new(1.25, color);
             let gap = s * 0.16;
-            let box_s = s * 0.62;
+            let box_s = s * 0.65;
             for dx in [-1.0, 1.0] {
                 for dy in [-1.0, 1.0] {
                     let min = pos2(
@@ -121,7 +122,7 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
                     );
                     painter.rect_stroke(
                         Rect::from_min_size(min, vec2(box_s, box_s)),
-                        1.7,
+                        1.0,
                         st,
                         StrokeKind::Middle,
                     );
@@ -129,26 +130,56 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             }
         }
         Icon::Puzzle => {
-            // 4 строго симметричных лепестка по сторонам света (0°, 90°, 180°, 270°)
+            // Переплетённый узел из 4 петель с тёмным полым квадратом по центру
             let st = Stroke::new(1.2, color);
-            let upper = ((0.0, 0.0), (0.28, -0.28), (0.92, -0.38), (0.92, 0.0));
-            let lower = ((0.92, 0.0), (0.92, 0.38), (0.28, 0.28), (0.0, 0.0));
+            let cutout = Stroke::new(2.3, SIDEBAR);
+            let d = 0.23_f32;
+            let left_seg = ((-d, -d), (-0.28, -0.58), (-0.46, -0.86), (0.0, -0.86));
+            let right_seg = ((0.0, -0.86), (0.46, -0.86), (0.28, -0.58), (d, -d));
+
+            let rot = |x: f32, y: f32, ca: f32, sa: f32| {
+                pos2(c.x + (x * ca - y * sa) * s, c.y + (x * sa + y * ca) * s)
+            };
+
+            // 1. Все 4 петли: сторона центрального квадрата (-d, +d)->(-d, -d) + арка лепестка
             for k in 0..4 {
                 let angle = (k as f32) * std::f32::consts::FRAC_PI_2;
                 let (ca, sa) = (angle.cos(), angle.sin());
-                let mut pts = Vec::with_capacity(22);
-                for (seg_idx, seg) in [upper, lower].iter().enumerate() {
+                let mut pts = Vec::with_capacity(24);
+                pts.push(rot(-d, d, ca, sa));
+                for (seg_idx, seg) in [left_seg, right_seg].iter().enumerate() {
                     let steps = 10;
                     let start_i = usize::from(seg_idx > 0);
                     for i in start_i..=steps {
                         let t = i as f32 / steps as f32;
                         let (bx, by) = cubic_bezier(seg.0, seg.1, seg.2, seg.3, t);
-                        let rx = bx * ca - by * sa;
-                        let ry = bx * sa + by * ca;
-                        pts.push(pos2(c.x + rx * s, c.y + ry * s));
+                        pts.push(rot(bx, by, ca, sa));
                     }
                 }
-                painter.add(egui::Shape::closed_line(pts, st));
+                painter.add(egui::Shape::line(pts, st));
+            }
+
+            // 2. Циклическое переплетение «над/под» в 4 точках пересечения (±d, ±d)
+            for k in 0..4 {
+                let angle = (k as f32) * std::f32::consts::FRAC_PI_2;
+                let (ca, sa) = (angle.cos(), angle.sin());
+                let mut gap_pts = Vec::with_capacity(6);
+                gap_pts.push(rot(-d, -d + 0.14, ca, sa));
+                for i in 0..=4 {
+                    let t = (i as f32 / 4.0) * 0.14;
+                    let (bx, by) = cubic_bezier(left_seg.0, left_seg.1, left_seg.2, left_seg.3, t);
+                    gap_pts.push(rot(bx, by, ca, sa));
+                }
+                painter.add(egui::Shape::line(gap_pts, cutout));
+
+                let mut over_pts = Vec::with_capacity(8);
+                over_pts.push(rot(-d, -d + 0.20, ca, sa));
+                for i in 0..=5 {
+                    let t = (i as f32 / 5.0) * 0.20;
+                    let (bx, by) = cubic_bezier(left_seg.0, left_seg.1, left_seg.2, left_seg.3, t);
+                    over_pts.push(rot(bx, by, ca, sa));
+                }
+                painter.add(egui::Shape::line(over_pts, st));
             }
         }
         Icon::Sparkle => {
@@ -172,23 +203,24 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([c, pos2(c.x + s * 0.32, c.y + s * 0.16)], thin);
         }
         Icon::MoreGrid => {
+            // 3 квадратика (ЛВ, ЛН, ПН) и «+» в ПРАВОМ ВЕРХНЕМ углу
             let st = Stroke::new(1.25, color);
             let gap = s * 0.16;
-            let box_s = s * 0.62;
-            for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0)] {
+            let box_s = s * 0.65;
+            for (dx, dy) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
                 let min = pos2(
                     c.x + if dx < 0.0 { -gap - box_s } else { gap },
                     c.y + if dy < 0.0 { -gap - box_s } else { gap },
                 );
                 painter.rect_stroke(
                     Rect::from_min_size(min, vec2(box_s, box_s)),
-                    1.7,
+                    1.0,
                     st,
                     StrokeKind::Middle,
                 );
             }
-            let pc = pos2(c.x + gap + box_s * 0.5, c.y + gap + box_s * 0.5);
-            let pr = box_s * 0.50;
+            let pc = pos2(c.x + gap + box_s * 0.5, c.y - gap - box_s * 0.5);
+            let pr = box_s * 0.52;
             painter.line_segment([pos2(pc.x - pr, pc.y), pos2(pc.x + pr, pc.y)], st);
             painter.line_segment([pos2(pc.x, pc.y - pr), pos2(pc.x, pc.y + pr)], st);
         }
@@ -219,23 +251,49 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([pos2(c.x, c.y - r), pos2(c.x, c.y + r)], stroke);
         }
         Icon::NewChat => {
-            // Более компактное круглое облачко с коротким мягким хвостиком и «+»
-            let r = s * 0.78;
-            let start_deg = 152.0_f32;
-            let end_deg = 480.0_f32; // до 120°
+            // Компактное облачко чата с выраженным хвостиком снизу-слева и крупным «+»
+            let r = s * 0.77;
+            let start_deg = 160.0_f32;
+            let end_deg = 472.0_f32; // обход по часовой до 112°
             let steps = 28;
-            let mut pts = Vec::with_capacity(steps + 2);
+            let mut pts = Vec::with_capacity(steps + 3);
             for i in 0..=steps {
                 let deg = start_deg + (end_deg - start_deg) * (i as f32 / steps as f32);
                 let rad = deg.to_radians();
                 pts.push(pos2(c.x + rad.cos() * r, c.y + rad.sin() * r));
             }
-            pts.push(pos2(c.x - r * 0.80, c.y + r * 0.80));
-            let st = Stroke::new(1.3, color);
+            pts.push(pos2(c.x - r * 0.98, c.y + r * 0.90));
+            let st = Stroke::new(1.25, color);
             painter.add(egui::Shape::closed_line(pts, st));
-            let pr = s * 0.30;
+            let pr = s * 0.35;
             painter.line_segment([pos2(c.x - pr, c.y), pos2(c.x + pr, c.y)], st);
             painter.line_segment([pos2(c.x, c.y - pr), pos2(c.x, c.y + pr)], st);
+        }
+Icon::FolderOpen => {
+            // Открытая папка для строки настроек над композером
+            let left = c.x - s * 0.80;
+            let right = c.x + s * 0.78;
+            let top = c.y - s * 0.58;
+            let bottom = c.y + s * 0.62;
+            let flap_y = c.y - s * 0.08;
+            let back = vec![
+                pos2(left, bottom),
+                pos2(left, top + s * 0.08),
+                pos2(left + s * 0.08, top),
+                pos2(c.x - s * 0.16, top),
+                pos2(c.x + s * 0.06, top + s * 0.24),
+                pos2(right - s * 0.18, top + s * 0.24),
+                pos2(right - s * 0.10, top + s * 0.32),
+                pos2(right - s * 0.10, flap_y),
+            ];
+            painter.add(egui::Shape::line(back, thin));
+            let flap = vec![
+                pos2(left, bottom),
+                pos2(left + s * 0.20, flap_y),
+                pos2(right + s * 0.04, flap_y),
+                pos2(right - s * 0.16, bottom),
+            ];
+            painter.add(egui::Shape::closed_line(flap, thin));
         }
         Icon::Folder => {
             // Мягкая контурная папка (используется и для активной синей)
@@ -293,61 +351,79 @@ fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.line_segment([pos2(c.x + w, c.y), pos2(c.x - w, c.y + h)], thin);
         }
         Icon::ModeAgent => {
-            // Контурная иконка режима агента для «Стандартный режим»
-            let head = Rect::from_center_size(pos2(c.x, c.y + s * 0.08), vec2(s * 1.32, s * 1.06));
-            painter.rect_stroke(head, 3.2, thin, StrokeKind::Inside);
-            painter.line_segment(
-                [pos2(c.x, head.top()), pos2(c.x, head.top() - s * 0.32)],
-                thin,
-            );
-            painter.circle_filled(pos2(c.x, head.top() - s * 0.38), 1.3, color);
-            painter.circle_filled(pos2(c.x - s * 0.26, head.center().y), 1.2, color);
-            painter.circle_filled(pos2(c.x + s * 0.26, head.center().y), 1.2, color);
+            // 3 полых узла в треугольнике, соединённые дугами (как в оригинале «Стандартный режим»)
+            let ring_c = pos2(c.x, c.y + s * 0.04);
+            let ring_r = s * 0.58;
+            let node_r = s * 0.24;
+            painter.circle_stroke(ring_c, ring_r, thin);
+            for deg in [-90.0_f32, 30.0, 150.0] {
+                let rad = deg.to_radians();
+                let nc = pos2(ring_c.x + rad.cos() * ring_r, ring_c.y + rad.sin() * ring_r);
+                painter.circle_filled(nc, node_r, BG);
+                painter.circle_stroke(nc, node_r, thin);
+            }
         }
         Icon::DocPpt => {
-            let screen = Rect::from_center_size(pos2(c.x, c.y - s * 0.14), vec2(s * 1.54, s * 0.96));
-            painter.rect_stroke(screen, 1.6, thin, StrokeKind::Middle);
+            // Строгий прямоугольный экран презентации с ножками V прямо от нижней грани
+            let screen = Rect::from_center_size(pos2(c.x, c.y - s * 0.12), vec2(s * 1.44, s * 0.88));
+            painter.rect_stroke(screen, 0.7, thin, StrokeKind::Middle);
             painter.line_segment(
                 [
-                    pos2(screen.left() - s * 0.12, screen.top()),
-                    pos2(screen.right() + s * 0.12, screen.top()),
+                    pos2(screen.left() - s * 0.16, screen.top()),
+                    pos2(screen.right() + s * 0.16, screen.top()),
                 ],
                 stroke,
             );
-            painter.line_segment([pos2(c.x, screen.bottom()), pos2(c.x, c.y + s * 0.62)], thin);
-            painter.line_segment(
-                [pos2(c.x, c.y + s * 0.54), pos2(c.x - s * 0.32, c.y + s * 0.78)],
-                thin,
-            );
-            painter.line_segment(
-                [pos2(c.x, c.y + s * 0.54), pos2(c.x + s * 0.32, c.y + s * 0.78)],
-                thin,
-            );
+            let apex = pos2(c.x, screen.bottom());
+            painter.line_segment([apex, pos2(c.x - s * 0.36, c.y + s * 0.76)], thin);
+            painter.line_segment([apex, pos2(c.x + s * 0.36, c.y + s * 0.76)], thin);
         }
         Icon::DocWord => {
-            // Лист документа с текстом
+            // Лист документа с загнутым правым верхним уголком и короткой верхней строчкой
             let r = Rect::from_center_size(c, vec2(s * 1.24, s * 1.54));
-            painter.rect_stroke(r, 2.0, thin, StrokeKind::Inside);
-            for (dy, right_inset) in [(-0.3, 2.6), (0.04, 2.6), (0.38, 4.4)] {
-                painter.line_segment(
-                    [
-                        pos2(r.left() + 2.6, c.y + s * dy),
-                        pos2(r.right() - right_inset, c.y + s * dy),
-                    ],
-                    thin,
-                );
-            }
+            let fold = s * 0.44;
+            let page = vec![
+                pos2(r.left(), r.top()),
+                pos2(r.right() - fold, r.top()),
+                pos2(r.right(), r.top() + fold),
+                pos2(r.right(), r.bottom()),
+                pos2(r.left(), r.bottom()),
+            ];
+            painter.add(egui::Shape::closed_line(page, thin));
+            painter.add(egui::Shape::line(
+                vec![
+                    pos2(r.right() - fold, r.top()),
+                    pos2(r.right() - fold, r.top() + fold),
+                    pos2(r.right(), r.top() + fold),
+                ],
+                thin,
+            ));
+            let x_l = r.left() + s * 0.24;
+            let x_r = r.right() - s * 0.24;
+            painter.line_segment(
+                [pos2(x_l, r.top() + s * 0.48), pos2(r.right() - fold - s * 0.14, r.top() + s * 0.48)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(x_l, r.top() + s * 0.84), pos2(x_r, r.top() + s * 0.84)],
+                thin,
+            );
+            painter.line_segment(
+                [pos2(x_l, r.top() + s * 1.18), pos2(x_r, r.top() + s * 1.18)],
+                thin,
+            );
         }
         Icon::DocExcel => {
-            // Таблица / сетка
-            let r = Rect::from_center_size(c, vec2(s * 1.44, s * 1.32));
-            painter.rect_stroke(r, 2.0, thin, StrokeKind::Inside);
-            let split_x = r.left() + r.width() * 0.42;
-            painter.line_segment([pos2(split_x, r.top()), pos2(split_x, r.bottom())], thin);
-            let y1 = r.top() + r.height() * 0.35;
-            let y2 = r.top() + r.height() * 0.68;
-            painter.line_segment([pos2(r.left(), y1), pos2(r.right(), y1)], thin);
-            painter.line_segment([pos2(r.left(), y2), pos2(r.right(), y2)], thin);
+            // Полноценная сетка 3×3
+            let r = Rect::from_center_size(c, vec2(s * 1.46, s * 1.38));
+            painter.rect_stroke(r, 1.1, thin, StrokeKind::Middle);
+            for i in 1..3 {
+                let f = i as f32 / 3.0;
+                let vx = r.left() + r.width() * f;
+                painter.line_segment([pos2(vx, r.top()), pos2(vx, r.bottom())], thin);
+                let hy = r.top() + r.height() * f;
+                painter.line_segment([pos2(r.left(), hy), pos2(r.right(), hy)], thin);
+            }
         }
         Icon::Settings => {
             painter.circle_stroke(c, s * 0.36, stroke);
@@ -551,7 +627,7 @@ fn paint_hero_whale(painter: &egui::Painter, rect: Rect, color: Color32, cutout:
     let h = rect.height();
     let pt = |u: f32, v: f32| pos2(rect.left() + u * w, rect.top() + v * h);
 
-    // 1. Белая голова-маска: плоский лоб (p=3.3) и плавный низ (p=2.5), строго выпуклая
+    // 1. Голова-маска (строго выпуклый суперэллипс)
     let mut head_pts = Vec::with_capacity(56);
     for i in 0..56 {
         let th = (i as f32 / 56.0) * std::f32::consts::TAU;
@@ -559,56 +635,59 @@ fn paint_hero_whale(painter: &egui::Painter, rect: Rect, color: Color32, cutout:
         let p = if st < 0.0 { 3.3_f32 } else { 2.5_f32 };
         let ex = ct.signum() * ct.abs().powf(2.0 / p);
         let ey = st.signum() * st.abs().powf(2.0 / p);
-        head_pts.push(pt(0.350 + ex * 0.325, 0.515 + ey * 0.435));
+        head_pts.push(pt(0.350 + ex * 0.330, 0.515 + ey * 0.435));
     }
     painter.add(egui::Shape::convex_polygon(head_pts, color, Stroke::NONE));
 
-    // 2. Тонкий изящный стебель хвоста с чётким тёмным просветом справа от головы
+    // 2. Чуть более тонкий стебель хвоста
     let stem_steps = 28;
     for i in 0..=stem_steps {
         let t = i as f32 / stem_steps as f32;
-        let (u, v) = quad_bezier((0.48, 0.805), (0.74, 0.855), (0.825, 0.555), t);
-        let r_v = 0.140 * (1.0 - t).powf(1.35) + 0.034 * t;
+        let (u, v) = quad_bezier((0.48, 0.815), (0.74, 0.865), (0.825, 0.565), t);
+        let r_v = 0.125 * (1.0 - t).powf(1.35) + 0.032 * t;
         painter.circle_filled(pt(u, v), r_v * h, color);
     }
 
-    // 3. Раздвоенные лопасти хвоста (сужающиеся к кончикам, без «утолщений-пальцев»)
+    // 3. Изящные V-лопасти хвоста (левая острее и не «палец», правая чуть длиннее)
     let fluke_steps = 16;
     for i in 0..=fluke_steps {
         let t = i as f32 / fluke_steps as f32;
-        let bulge = (t * std::f32::consts::PI).sin() * 0.008;
-        let r_v = 0.035 * (1.0 - t) + 0.015 * t + bulge;
-        let (lu, lv) = quad_bezier((0.818, 0.560), (0.770, 0.475), (0.730, 0.365), t);
-        painter.circle_filled(pt(lu, lv), r_v * h, color);
-        let (ru, rv) = quad_bezier((0.832, 0.560), (0.905, 0.485), (0.960, 0.355), t);
-        painter.circle_filled(pt(ru, rv), r_v * h, color);
+        let bulge = (t * std::f32::consts::PI).sin() * 0.006;
+        let r_l = 0.032 * (1.0 - t) + 0.017 * t + bulge;
+        let (lu, lv) = quad_bezier((0.818, 0.568), (0.772, 0.482), (0.732, 0.382), t);
+        painter.circle_filled(pt(lu, lv), r_l * h, color);
+        let r_r = 0.032 * (1.0 - t) + 0.015 * t + bulge * 1.1;
+        let (ru, rv) = quad_bezier((0.832, 0.566), (0.905, 0.490), (0.962, 0.352), t);
+        painter.circle_filled(pt(ru, rv), r_r * h, color);
     }
 
-    // 4. Крупный тёмный вырез-визор с тонкой белой рамкой
+    // 4. Широкий тёмный визор с лёгким сужением книзу (эффект маски)
     let mut visor_pts = Vec::with_capacity(48);
     for i in 0..48 {
         let th = (i as f32 / 48.0) * std::f32::consts::TAU;
         let (ct, st) = (th.cos(), th.sin());
-        let p = if st < 0.0 { 3.6_f32 } else { 2.6_f32 };
+        let p = if st < 0.0 { 3.8_f32 } else { 2.4_f32 };
         let ex = ct.signum() * ct.abs().powf(2.0 / p);
         let ey = st.signum() * st.abs().powf(2.0 / p);
-        visor_pts.push(pt(0.350 + ex * 0.256, 0.5875 + ey * 0.2675));
+        let taper = if ey > 0.0 { 1.0 - 0.08 * ey } else { 1.0 };
+        visor_pts.push(pt(0.350 + ex * 0.270 * taper, 0.595 + ey * 0.285));
     }
     painter.add(egui::Shape::convex_polygon(visor_pts, cutout, Stroke::NONE));
 
-    // Плавная широкая переносица снизу по центру (полностью внутри нижнего края головы)
+    // Пологая и низкая переносица снизу по центру (нижний край внутри головы)
     let mut bridge_pts = Vec::with_capacity(28);
     for i in 0..28 {
         let th = (i as f32 / 28.0) * std::f32::consts::TAU;
-        bridge_pts.push(pt(0.350 + th.cos() * 0.075, 0.858 + th.sin() * 0.080));
+        bridge_pts.push(pt(0.350 + th.cos() * 0.092, 0.882 + th.sin() * 0.062));
     }
     painter.add(egui::Shape::convex_polygon(bridge_pts, color, Stroke::NONE));
 
-    // 5. Три маленькие точки в левой верхней части лба
-    for u in [0.168_f32, 0.245, 0.322] {
-        painter.circle_filled(pt(u, 0.205), 0.029 * h, cutout);
+    // 5. Три мелкие точки по центру верхней белой полосы лба
+    for u in [0.165_f32, 0.232, 0.299] {
+        painter.circle_filled(pt(u, 0.198), 0.023 * h, cutout);
     }
 }
+
 
 
 fn draw_hero_whale(ui: &mut egui::Ui, size: egui::Vec2, color: Color32, cutout: Color32) {
@@ -1818,7 +1897,7 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
-                draw_icon(ui, Icon::Folder, 14.5, TEXT_DIM);
+                draw_icon(ui, Icon::FolderOpen, 14.5, TEXT_DIM);
                 let shown_ws = truncate_to_width(
                     ui.painter(),
                     &workspace_title,
