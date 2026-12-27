@@ -622,78 +622,70 @@ fn quad_bezier(p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), t: f32) -> (f32, 
     )
 }
 
-fn paint_hero_whale(painter: &egui::Painter, rect: Rect, color: Color32, cutout: Color32) {
-    let w = rect.width();
-    let h = rect.height();
-    let pt = |u: f32, v: f32| pos2(rect.left() + u * w, rect.top() + v * h);
+fn paint_hero_logo(painter: &egui::Painter, rect: Rect, color: Color32, cutout: Color32) {
+    let c = rect.center();
+    let r = (rect.width() * 0.5).min(rect.height() * 0.5 / 0.866_025_4);
 
-    // 1. Голова-маска (строго выпуклый суперэллипс)
-    let mut head_pts = Vec::with_capacity(56);
-    for i in 0..56 {
-        let th = (i as f32 / 56.0) * std::f32::consts::TAU;
-        let (ct, st) = (th.cos(), th.sin());
-        let p = if st < 0.0 { 3.3_f32 } else { 2.5_f32 };
-        let ex = ct.signum() * ct.abs().powf(2.0 / p);
-        let ey = st.signum() * st.abs().powf(2.0 / p);
-        head_pts.push(pt(0.350 + ex * 0.330, 0.515 + ey * 0.435));
+    // 1. Правильный шестиугольник с плоскими верхом и низом (острые вершины слева и справа)
+    let mut verts = [(0.0_f32, 0.0_f32); 6];
+    for i in 0..6 {
+        let angle = (i as f32 * 60.0).to_radians();
+        verts[i] = (c.x + angle.cos() * r, c.y + angle.sin() * r);
     }
-    painter.add(egui::Shape::convex_polygon(head_pts, color, Stroke::NONE));
+    let corner = 0.14_f32; // лёгкое скругление углов (0.0 — острые)
+    let mut hex_pts = Vec::with_capacity(30);
+    for i in 0..6 {
+        let prev = verts[(i + 5) % 6];
+        let curr = verts[i];
+        let next = verts[(i + 1) % 6];
+        let p0 = (
+            curr.0 + (prev.0 - curr.0) * corner,
+            curr.1 + (prev.1 - curr.1) * corner,
+        );
+        let p2 = (
+            curr.0 + (next.0 - curr.0) * corner,
+            curr.1 + (next.1 - curr.1) * corner,
+        );
+        for step in 0..=4 {
+            let t = step as f32 / 4.0;
+            let (x, y) = quad_bezier(p0, curr, p2, t);
+            hex_pts.push(pos2(x, y));
+        }
+    }
+    painter.add(egui::Shape::convex_polygon(hex_pts, color, Stroke::NONE));
 
-    // 2. Чуть более тонкий стебель хвоста
-    let stem_steps = 28;
-    for i in 0..=stem_steps {
-        let t = i as f32 / stem_steps as f32;
-        let (u, v) = quad_bezier((0.48, 0.815), (0.74, 0.865), (0.825, 0.565), t);
-        let r_v = 0.125 * (1.0 - t).powf(1.35) + 0.032 * t;
-        painter.circle_filled(pt(u, v), r_v * h, color);
-    }
+    // Параметры внутреннего выреза (легко подстроить по чёткому оригиналу ярлыка)
+    let arm_len = r * 0.63;       // длина луча креста от центра
+    let arm_thick = r * 0.34;     // толщина луча креста
+    let slash_ratio = 0.30_f32;   // полуширина белого разреза относительно arm_thick
 
-    // 3. Изящные V-лопасти хвоста (левая острее и не «палец», правая чуть длиннее)
-    let fluke_steps = 16;
-    for i in 0..=fluke_steps {
-        let t = i as f32 / fluke_steps as f32;
-        let bulge = (t * std::f32::consts::PI).sin() * 0.006;
-        let r_l = 0.032 * (1.0 - t) + 0.017 * t + bulge;
-        let (lu, lv) = quad_bezier((0.818, 0.568), (0.772, 0.482), (0.732, 0.382), t);
-        painter.circle_filled(pt(lu, lv), r_l * h, color);
-        let r_r = 0.032 * (1.0 - t) + 0.015 * t + bulge * 1.1;
-        let (ru, rv) = quad_bezier((0.832, 0.566), (0.905, 0.490), (0.962, 0.352), t);
-        painter.circle_filled(pt(ru, rv), r_r * h, color);
-    }
+    // 2. Тёмный вырез-крест с округлыми концами
+    let arm_r = arm_thick * 0.5;
+    let v_rect = Rect::from_center_size(c, vec2(arm_thick, arm_len * 2.0));
+    let h_rect = Rect::from_center_size(c, vec2(arm_len * 2.0, arm_thick));
+    painter.rect_filled(v_rect, arm_r, cutout);
+    painter.rect_filled(h_rect, arm_r, cutout);
 
-    // 4. Широкий тёмный визор с лёгким сужением книзу (эффект маски)
-    let mut visor_pts = Vec::with_capacity(48);
-    for i in 0..48 {
-        let th = (i as f32 / 48.0) * std::f32::consts::TAU;
-        let (ct, st) = (th.cos(), th.sin());
-        let p = if st < 0.0 { 3.8_f32 } else { 2.4_f32 };
-        let ex = ct.signum() * ct.abs().powf(2.0 / p);
-        let ey = st.signum() * st.abs().powf(2.0 / p);
-        let taper = if ey > 0.0 { 1.0 - 0.08 * ey } else { 1.0 };
-        visor_pts.push(pt(0.350 + ex * 0.270 * taper, 0.595 + ey * 0.285));
-    }
-    painter.add(egui::Shape::convex_polygon(visor_pts, cutout, Stroke::NONE));
-
-    // Пологая и низкая переносица снизу по центру (нижний край внутри головы)
-    let mut bridge_pts = Vec::with_capacity(28);
-    for i in 0..28 {
-        let th = (i as f32 / 28.0) * std::f32::consts::TAU;
-        bridge_pts.push(pt(0.350 + th.cos() * 0.092, 0.882 + th.sin() * 0.062));
-    }
-    painter.add(egui::Shape::convex_polygon(bridge_pts, color, Stroke::NONE));
-
-    // 5. Три мелкие точки по центру верхней белой полосы лба
-    for u in [0.165_f32, 0.232, 0.299] {
-        painter.circle_filled(pt(u, 0.198), 0.023 * h, cutout);
-    }
+    // 3. Белая диагональная перемычка `\` через центр (из левого верхнего в правый нижний угол)
+    let slash_half_w = arm_thick * slash_ratio;
+    let slash_half_len = r * 0.60;
+    let inv_s2 = std::f32::consts::FRAC_1_SQRT_2;
+    let u = vec2(inv_s2, inv_s2);
+    let n = vec2(inv_s2, -inv_s2);
+    let slash_pts = vec![
+        c - u * slash_half_len - n * slash_half_w,
+        c + u * slash_half_len - n * slash_half_w,
+        c + u * slash_half_len + n * slash_half_w,
+        c - u * slash_half_len + n * slash_half_w,
+    ];
+    painter.add(egui::Shape::convex_polygon(slash_pts, color, Stroke::NONE));
 }
 
-
-
-fn draw_hero_whale(ui: &mut egui::Ui, size: egui::Vec2, color: Color32, cutout: Color32) {
+fn draw_hero_logo(ui: &mut egui::Ui, size: egui::Vec2, color: Color32, cutout: Color32) {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    paint_hero_whale(ui.painter(), rect, color, cutout);
+    paint_hero_logo(ui.painter(), rect, color, cutout);
 }
+
 fn draw_icon(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) {
     let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     paint_icon(ui.painter(), rect, icon, color);
@@ -1559,7 +1551,7 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
             FontId::proportional(11.0),
             BADGE_TEXT,
         );
-        let hero_size = vec2(40.0, 26.0);
+        let hero_size = vec2(30.0, 26.0);
         let gap_1 = 9.0;
         let gap_2 = 10.0;
         let badge_w = badge_galley.size().x + 18.0;
@@ -1572,7 +1564,7 @@ fn empty_state(&mut self, ui: &mut egui::Ui) {
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
-                    draw_hero_whale(ui, hero_size, Color32::WHITE, BG);
+                    draw_hero_logo(ui, hero_size, Color32::WHITE, BG);
                     ui.add_space(gap_1);
                     ui.label(RichText::new("В неизвестность").font(title_font).color(TEXT));
                     ui.add_space(gap_2);
